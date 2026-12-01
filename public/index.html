@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Claude UI</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <meta name="theme-color" content="#c96442">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Claude UI">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <form id="login" hidden>
+    <h1>Claude UI</h1>
+    <input id="token" type="password" autocomplete="current-password" placeholder="Token d'accès">
+    <button class="primary">Se connecter</button>
+    <p id="login-error" class="error"></p>
+  </form>
+
+  <aside>
+    <header>
+      <h1>Claude UI</h1>
+      <button id="new-agent" class="primary">+ Agent</button>
+    </header>
+    <ul id="agents"></ul>
+
+    <section id="voice" aria-label="Messages oraux">
+      <header>
+        <h2>Voix</h2>
+        <span id="voice-dot" class="dot"></span>
+        <span id="voice-status" class="status"></span>
+      </header>
+      <div class="voice-controls">
+        <button id="voice-play" class="primary">▶ Lire</button>
+        <button id="voice-prev" aria-label="Précédent" title="Précédent">⏮</button>
+        <button id="voice-stop" aria-label="Stop" title="Stop">■</button>
+      </div>
+      <p id="voice-error" class="error"></p>
+      <ul id="voice-messages"></ul>
+    </section>
+  </aside>
+
+  <main>
+    <div id="empty" class="empty">Crée ou sélectionne un agent.</div>
+    <section id="chat" hidden>
+      <header>
+        <button id="back" class="mobile-only icon" aria-label="Retour">‹</button>
+        <div class="title">
+          <div class="title-row">
+            <h2 id="agent-name"></h2>
+            <span id="agent-status" class="pill"><span class="dot"></span><span class="label"></span></span>
+          </div>
+          <div class="meta-row">
+            <span class="path-group">
+              <button id="agent-path" class="path" title="Ouvrir dans le Finder">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5a1 1 0 0 1 1-1h3.6l1.5 1.5h5.9a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/></svg>
+                <span class="path-text"></span>
+              </button>
+              <button id="copy-path" class="icon subtle" aria-label="Copier le chemin" title="Copier le chemin">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+              </button>
+            </span>
+            <span id="agent-tags" class="tags"></span>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="run-control" class="run" hidden></button>
+          <button id="edit-agent" class="with-icon" title="Configurer l'agent">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>
+            <span class="btn-label">Configurer</span>
+          </button>
+          <div class="menu-wrap">
+            <button id="more" class="icon" aria-label="Plus d'actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
+            <div id="agent-menu" class="menu" role="menu" hidden>
+              <button id="save-template" role="menuitem">Créer un template…</button>
+              <button id="stop-agent" role="menuitem">Arrêter le process</button>
+              <hr>
+              <button id="delete-agent" role="menuitem" class="danger">Supprimer l'agent</button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <div id="log"></div>
+      <div id="thinking" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="label"></span></div>
+      <form id="composer">
+        <div id="attachments" hidden></div>
+        <textarea id="input" rows="2" placeholder="Message… (Ctrl/⌘+V pour coller une image)"></textarea>
+        <button class="primary">Envoyer</button>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="new-agent-dialog">
+    <div class="dialog-body">
+      <h2>Nouvel agent</h2>
+      <ul id="template-list" class="template-list"></ul>
+      <footer><button type="button" id="new-agent-cancel">Annuler</button></footer>
+    </div>
+  </dialog>
+
+  <dialog id="template-dialog">
+    <form id="template-form" class="dialog-body">
+      <h2>Créer un template</h2>
+      <p id="template-source" class="meta"></p>
+      <label>Nom <input name="name" required autocomplete="off"></label>
+      <label>Description <input name="description" placeholder="optionnel" autocomplete="off"></label>
+      <p id="template-error" class="error"></p>
+      <footer>
+        <button type="button" id="template-cancel">Annuler</button>
+        <button class="primary">Créer</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="agent-dialog">
+    <form id="agent-form" method="dialog">
+      <h2 id="dialog-title">Nouvel agent</h2>
+      <label><span id="name-label">Nom</span> <input name="name"></label>
+      <label id="template-description" hidden>Description du template <input name="templateDescription" placeholder="optionnel" autocomplete="off"></label>
+      <label>Dossier de travail <input name="cwd"></label>
+      <fieldset id="session-fieldset">
+        <legend>Session</legend>
+        <div class="segmented" role="radiogroup" aria-label="Session">
+          <label><input type="radio" name="sessionMode" value="new" checked> Nouvelle session</label>
+          <label><input type="radio" name="sessionMode" value="resume"> Reprendre une session existante</label>
+        </div>
+        <div id="session-picker" hidden>
+          <div class="session-toolbar">
+            <input id="session-filter" type="search" placeholder="Filtrer les sessions…" autocomplete="off">
+            <span id="session-count" class="meta"></span>
+          </div>
+          <ul id="session-list" class="session-list" role="listbox" aria-label="Sessions du dossier"></ul>
+          <p id="session-error" class="error"></p>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label>Modèle
+          <select name="model">
+            <option value="">défaut</option>
+            <option>opus</option><option>sonnet</option><option>haiku</option>
+          </select>
+        </label>
+        <label>Permissions
+          <select name="permissionMode">
+            <option value="auto" selected>auto (comme dans le terminal)</option>
+            <option value="acceptEdits">acceptEdits</option>
+            <option value="default">default</option>
+            <option value="plan">plan</option>
+            <option value="bypassPermissions">bypassPermissions</option>
+            <option value="">selon les réglages Claude Code</option>
+          </select>
+        </label>
+      </div>
+      <label>Outils autorisés <input name="allowedTools" placeholder="Bash(npm *) Read Edit"></label>
+      <label>Rôle / instructions (system prompt ajouté)
+        <textarea name="systemPrompt" rows="4" placeholder="Tu es un designer UI. Tu produis des maquettes HTML dans ./designs…"></textarea>
+      </label>
+
+      <fieldset>
+        <legend>Channels <small>(parler à l'agent depuis ailleurs)</small></legend>
+        <div id="channels-list" class="plugin-list"></div>
+        <select id="add-channel"><option value="">+ ajouter un channel</option></select>
+      </fieldset>
+      <fieldset>
+        <legend>Mods <small>(envoyer l'output ailleurs)</small></legend>
+        <div id="mods-list" class="plugin-list"></div>
+        <select id="add-mod"><option value="">+ ajouter un mod</option></select>
+      </fieldset>
+
+      <footer>
+        <button value="cancel" formnovalidate>Annuler</button>
+        <button value="ok" class="primary">Enregistrer</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

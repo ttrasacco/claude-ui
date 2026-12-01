@@ -1,0 +1,241 @@
+import { api } from './api.js';
+import { clearLog, renderEvent } from './chat.js';
+import { $, isTouch } from './dom.js';
+import { clearPendingImages, hasPendingImages, pendingImages } from './paste.js';
+import { currentAgent, state } from './state.js';
+
+// ---------- Liste et en-tête ----------
+
+export async function refreshAgents() {
+  state.agents = await api('GET', '/api/agents');
+  renderAgents();
+}
+
+export function renderAgents() {
+  const ul = $('#agents');
+  ul.innerHTML = '';
+  // Regroupement par dossier de travail, dans l'ordre où chaque dossier apparaît.
+  const groups = new Map();
+  for (const a of state.agents) {
+    const cwd = (a.cwd || '').replace(/\/+$/, '');
+    if (!groups.has(cwd)) groups.set(cwd, []);
+    groups.get(cwd).push(a);
+  }
+  for (const [cwd, agents] of groups) {
+    const head = document.createElement('li');
+    head.className = 'group';
+    head.setAttribute('role', 'presentation');
+    head.textContent = cwd ? shortPath(cwd) : '(dossier du serveur)';
+    head.title = cwd;
+    ul.append(head);
+    for (const a of agents) ul.append(agentItem(a));
+  }
+  const agent = currentAgent();
+  if (agent) renderHeader(agent);
+}
+
+function agentItem(a) {
+  const li = document.createElement('li');
+  li.className = a.id === state.current ? 'active' : '';
+  li.innerHTML = `<span class="dot ${a.status}"></span><span class="name"></span><button class="close-agent" type="button">✕</button>`;
+  li.querySelector('.name').textContent = a.name;
+  const close = li.querySelector('.close-agent');
+  close.title = `Fermer « ${a.name} »`;
+  close.setAttribute('aria-label', close.title);
+  close.onclick = (e) => { e.stopPropagation(); closeAgent(a.id); };
+  li.onclick = () => selectAgent(a.id);
+  return li;
+}
+
+const STATUS_LABELS = { idle: 'prêt', busy: 'en cours', waiting: 'attend ta réponse', stopped: 'arrêté', error: 'erreur' };
+const PERMISSION_LABELS = { auto: 'auto', acceptEdits: 'éditions auto', default: 'permissions par défaut', plan: 'plan', bypassPermissions: '⚠ sans permissions' };
+const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+let home = '';
+export const setHome = (dir) => { home = dir || ''; };
+const shortPath = (p) => {
+  const s = home && (p === home || p.startsWith(`${home}/`)) ? `~${p.slice(home.length)}` : p;
+  if (s.length <= 48) return s;
+  // Chemin long : on garde le début et les deux derniers dossiers, les plus parlants.
+  const parts = s.split('/');
+  return parts.length > 4 ? `${parts.slice(0, 2).join('/')}/…/${parts.slice(-2).join('/')}` : s;
+};
+
+function renderHeader(agent) {
+  $('#agent-name').textContent = agent.name;
+
+  const status = $('#agent-status');
+  status.className = `pill ${agent.status}`;
+  status.querySelector('.dot').className = `dot ${agent.status}`;
+  status.querySelector('.label').textContent = STATUS_LABELS[agent.status] || agent.status;
+
+  const cwd = agent.cwd || '';
+  $('#agent-path .path-text').textContent = cwd ? shortPath(cwd) : '(dossier du serveur)';
+  $('#agent-path').title = isLocal ? `${cwd}\nCliquer pour ouvrir dans le Finder` : cwd;
+  $('#agent-path').disabled = !isLocal || !cwd;
+  $('#copy-path').hidden = !cwd;
+
+  const tags = $('#agent-tags');
+  tags.innerHTML = '';
+  const add = (text, cls = '') => {
+    const t = document.createElement('span');
+    t.className = `tag ${cls}`;
+    t.textContent = text;
+    tags.append(t);
+  };
+  add(agent.model || 'modèle par défaut');
+  if (agent.permissionMode) add(PERMISSION_LABELS[agent.permissionMode] || agent.permissionMode, agent.permissionMode === 'bypassPermissions' ? 'warn' : '');
+  for (const c of agent.channels || []) add(`⇄ ${c.type}`);
+  for (const m of agent.mods || []) add(`→ ${m.type}`);
+
+  // Bouton principal selon l'état : interrompre une réponse, ou relancer un process arrêté.
+  const run = $('#run-control');
+  const answering = agent.status === 'busy' || agent.status === 'waiting';
+  const running = agent.status === 'idle' || answering;
+  if (answering) Object.assign(run, { hidden: false, textContent: '■ Interrompre', className: 'run warn' });
+  else if (!running) Object.assign(run, { hidden: false, textContent: '▶ Démarrer', className: 'run' });
+  else run.hidden = true;
+  run.dataset.action = answering ? 'interrupt' : 'start';
+  $('#stop-agent').disabled = !running;
+  renderThinking(agent);
+}
+
+// ---------- Indicateur « l'agent travaille » en bas du chat ----------
+
+// Début du tour en cours : fourni par le serveur (turnStartedAt) ; à défaut, le moment où la page
+// a vu l'agent travailler pour la première fois (page chargée en plein tour, ancien serveur).
+const seenBusy = new Map();
+let thinkingTimer = null;
+
+function turnStart(agent) {
+  if (agent.turnStartedAt) return agent.turnStartedAt;
+  if (!seenBusy.has(agent.id)) seenBusy.set(agent.id, Date.now());
+  return seenBusy.get(agent.id);
+}
+
+function renderThinking(agent) {
+  const box = $('#thinking');
+  clearInterval(thinkingTimer);
+  const active = agent && (agent.status === 'busy' || agent.status === 'waiting');
+  // La ligne prend de la place au fil : s'il était en bas, il y reste (sinon le bas de la dernière bulle est caché).
+  const log = $('#log');
+  const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  box.hidden = !active;
+  if (stick) log.scrollTop = log.scrollHeight;
+  if (!active) return;
+  box.classList.toggle('waiting', agent.status === 'waiting');
+  const label = box.querySelector('.label');
+  const tick = () => {
+    if (agent.status === 'waiting') { label.textContent = 'Attend ta réponse ↑'; return; }
+    const s = Math.max(0, Math.round((Date.now() - turnStart(agent)) / 1000));
+    label.textContent = `Travaille… ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`}`;
+  };
+  tick();
+  thinkingTimer = setInterval(tick, 1000);
+}
+
+export async function selectAgent(id, { focus = true } = {}) {
+  state.current = id;
+  $('#empty').hidden = true;
+  $('#chat').hidden = false;
+  document.body.classList.add('show-chat');
+  renderAgents();
+  clearLog();
+  for (const evt of await api('GET', `/api/agents/${id}/history`)) renderEvent(evt);
+  $('#log').scrollTop = $('#log').scrollHeight;
+  if (focus && !isTouch) $('#input').focus();
+}
+
+/** Événement temps réel d'un agent. */
+export function onAgentEvent(evt) {
+  if (evt.type === 'status') {
+    const agent = state.agents.find((a) => a.id === evt.agentId);
+    if (agent) {
+      const active = (s) => s === 'busy' || s === 'waiting';
+      if (!active(evt.status) || !active(agent.status)) seenBusy.delete(agent.id); // nouveau tour, ou tour fini
+      agent.status = evt.status;
+      if ('turnStartedAt' in evt) agent.turnStartedAt = evt.turnStartedAt;
+      renderAgents();
+    }
+    return;
+  }
+  if (evt.agentId === state.current) renderEvent(evt);
+}
+
+// ---------- Actions ----------
+
+/**
+ * Ferme un agent : arrête son process et le retire de la liste (historique de l'UI supprimé).
+ * La session Claude Code reste sur disque et peut être reprise à la création d'un agent.
+ */
+async function closeAgent(id) {
+  await api('DELETE', `/api/agents/${id}`);
+  if (state.current === id) {
+    state.current = null;
+    $('#chat').hidden = true;
+    $('#empty').hidden = false;
+    document.body.classList.remove('show-chat');
+  }
+  refreshAgents();
+}
+
+function toggleMenu(open = $('#agent-menu').hidden) {
+  $('#agent-menu').hidden = !open;
+  $('#more').setAttribute('aria-expanded', String(open));
+}
+
+export function bindAgentActions() {
+  // Sur mobile : liste des agents et conversation sont deux écrans distincts.
+  $('#back').onclick = () => document.body.classList.remove('show-chat');
+
+  $('#more').onclick = (e) => { e.stopPropagation(); toggleMenu(); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) toggleMenu(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    // Échap ferme d'abord le menu ⋯ ; sinon, depuis le chat, interrompt la réponse en cours.
+    if (!$('#agent-menu').hidden) return toggleMenu(false);
+    if (document.querySelector('dialog[open]') || $('#chat').hidden) return;
+    if (['busy', 'waiting'].includes(currentAgent()?.status)) {
+      e.preventDefault();
+      api('POST', `/api/agents/${state.current}/interrupt`);
+    }
+  });
+  $('#agent-menu').addEventListener('click', (e) => { if (e.target.closest('button')) toggleMenu(false); });
+
+  $('#run-control').onclick = (e) => api('POST', `/api/agents/${state.current}/${e.currentTarget.dataset.action}`);
+  $('#stop-agent').onclick = () => api('POST', `/api/agents/${state.current}/stop`);
+
+  $('#agent-path').onclick = () => api('POST', `/api/agents/${state.current}/reveal`).catch((err) => alert(err.message));
+  $('#copy-path').onclick = async () => {
+    const cwd = currentAgent()?.cwd;
+    if (!cwd) return;
+    await navigator.clipboard.writeText(cwd);
+    const btn = $('#copy-path');
+    btn.classList.add('done');
+    btn.title = 'Copié !';
+    setTimeout(() => { btn.classList.remove('done'); btn.title = 'Copier le chemin'; }, 1500);
+  };
+
+  $('#delete-agent').onclick = () => {
+    const agent = currentAgent();
+    if (agent && confirm(`Supprimer l'agent « ${agent.name} » et son historique ?`)) closeAgent(agent.id);
+  };
+
+  $('#composer').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $('#input').value.trim();
+    if ((!text && !hasPendingImages()) || !state.current) return;
+    const images = pendingImages();
+    $('#input').value = '';
+    try {
+      await api('POST', `/api/agents/${state.current}/messages`, { text, ...(images.length && { images }) });
+      clearPendingImages();
+    } catch (err) {
+      $('#input').value = text; // rien n'est perdu : texte et images restent dans la zone de saisie
+      alert(`Message non envoyé : ${err.message}`);
+    }
+  };
+  $('#input').onkeydown = (e) => {
+    // Sur mobile, Entrée = retour à la ligne ; on envoie avec le bouton.
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isTouch) { e.preventDefault(); $('#composer').requestSubmit(); }
+  };
+}
