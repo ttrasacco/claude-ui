@@ -213,6 +213,9 @@ button:disabled:hover { border-color: var(--border); }
 }
 .voice-item-play { flex: none; padding: 1px 7px; font-size: 11px; }
 .voice-empty { color: var(--muted); font-size: 12px; }
+/* Texte suivi (avec du gras) : pas en flex comme les lignes de message, sinon chaque morceau devient une colonne */
+#voice-messages li.voice-empty { display: block; }
+#voice-messages li.voice-empty:hover { background: none; }
 #voice-messages li > div { flex: 1; min-width: 0; }
 .voice-item-share { flex: none; padding: 1px 7px; font-size: 12px; color: var(--muted); opacity: 0; }
 #voice-messages li:hover .voice-item-share, .voice-item-share:focus-visible { opacity: 1; }
