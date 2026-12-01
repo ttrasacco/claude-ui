@@ -60,7 +60,13 @@ export function agentRoutes({ manager, channels, mods }) {
       const { text = '', images } = await body(c);
       const imgs = checkImages(images);
       if (!String(text).trim() && !imgs.length) throw new HTTPException(400, { message: 'message vide' });
-      agent.send(String(text), 'web', imgs);
+      // Mode voix de la conversation (réglage de l'agent) : s'applique à ce que tu tapes dans l'appli.
+      agent.send(String(text), 'web', imgs, { voice: !!agent.config.voiceMode });
+      return c.json({ ok: true });
+    })
+    // Version orale de la dernière réponse (bouton « Écouter la dernière réponse »).
+    .post('/agents/:id/oral-replay', (c) => {
+      agentOr404(c).send('', 'web', [], { replay: true });
       return c.json({ ok: true });
     })
     // Images d'un message (copies gardées pour l'historique).

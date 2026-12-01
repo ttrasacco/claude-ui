@@ -80,18 +80,32 @@
       </header>
       <div id="log-area">
         <div id="log"></div>
-        <nav id="prompt-nav" aria-label="Navigation entre tes messages" hidden>
-          <ul id="prompt-list" role="listbox" aria-label="Tes messages" hidden></ul>
-          <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">▲</button>
-          <button type="button" id="prompt-count" title="Liste de tes messages" aria-haspopup="listbox" aria-expanded="false"></button>
-          <button type="button" id="prompt-next" title="Message suivant (⌥↓)" aria-label="Message suivant">▼</button>
-          <button type="button" id="prompt-bottom" title="Aller en bas" aria-label="Aller en bas" hidden>⤓</button>
-        </nav>
       </div>
-      <div id="thinking" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="label"></span></div>
+      <!-- Barre au-dessus de la saisie : navigation entre tes messages, puis « Travaille… » -->
+      <div id="chat-bar">
+        <nav id="prompt-nav" class="menu-wrap" aria-label="Navigation entre tes messages" hidden>
+          <div class="segmented-nav">
+            <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">↑</button>
+            <button type="button" id="prompt-count" title="Tes messages : aller à l'un d'eux" aria-haspopup="listbox" aria-expanded="false"></button>
+            <button type="button" id="prompt-next" title="Message suivant (⌥↓)" aria-label="Message suivant">↓</button>
+          </div>
+          <div id="prompt-list" class="menu" hidden>
+            <input id="prompt-filter" type="search" placeholder="Rechercher dans tes messages…" autocomplete="off"
+              role="combobox" aria-expanded="true" aria-controls="prompt-options" aria-label="Rechercher dans tes messages">
+            <ul id="prompt-options" role="listbox" aria-label="Tes messages"></ul>
+            <p id="prompt-empty" hidden>Aucun message ne correspond.</p>
+          </div>
+        </nav>
+        <div id="thinking" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="label"></span></div>
+        <button type="button" id="oral-replay" hidden title="Version orale de la dernière réponse"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4"/></svg>Écouter la dernière réponse</button>
+        <button type="button" id="prompt-bottom" hidden>↓ Revenir en bas</button>
+      </div>
       <form id="composer">
         <div id="attachments" hidden></div>
-        <textarea id="input" rows="2" placeholder="Message… (Ctrl/⌘+V pour coller une image)"></textarea>
+        <button type="button" id="voice-toggle" aria-pressed="false" title="Mode voix : les réponses te sont lues à voix haute (⌥V)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4"/></svg><span class="label">Voix</span>
+        </button>
+        <textarea id="input" rows="1" placeholder="Message… (Ctrl/⌘+V pour coller une image)"></textarea>
         <button class="primary">Envoyer</button>
       </form>
     </section>

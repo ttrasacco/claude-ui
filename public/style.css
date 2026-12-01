@@ -10,6 +10,13 @@
   --ok: #3a9a5b;
   --busy: #d9a42b;
   --err: #c0392b;
+  /* Échelle d'arrondis : petits contrôles, blocs et champs, bulles et cartes */
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  /* Colonne de conversation (fil, indicateur, zone de saisie) : centrée, 1120px au plus */
+  --col-left: max(18px, calc((100% - 1120px) / 2));
+  --col-right: var(--col-left);
   /* Polices (voir fonts.css) : Inter pour le texte, Atkinson Hyperlegible Mono pour le code */
   --font-text: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -89,7 +96,7 @@ pre, code, kbd, samp { font-family: var(--font-mono); }
 button {
   border: 1px solid var(--border);
   background: var(--panel);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   padding: 4px 10px;
   cursor: pointer;
 }
@@ -100,15 +107,19 @@ input, select, textarea {
   width: 100%;
   border: 1px solid var(--border);
   background: var(--bg);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   padding: 6px 8px;
+}
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 aside { border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 aside header { display: flex; align-items: center; justify-content: space-between; padding: 14px; }
 aside h1 { font-size: 15px; margin: 0; }
 #agents { list-style: none; margin: 0; padding: 0 8px; flex: 1; overflow-y: auto; }
-#agents li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+#agents li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--r-sm); cursor: pointer; }
 #agents li:hover { background: var(--bg); }
 #agents li.active { background: var(--user); font-weight: 600; }
 #agents li.group {
@@ -118,6 +129,7 @@ aside h1 { font-size: 15px; margin: 0; }
 #agents li.group:first-child { padding-top: 2px; }
 #agents li.group:hover { background: none; }
 #agents .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agents .voice-ic { flex: none; width: 13px; height: 13px; fill: var(--accent); color: var(--accent); }
 #agents .close-agent {
   flex: none; border: none; background: none; padding: 2px 6px; font-size: 12px; line-height: 1;
   color: var(--muted); border-radius: 4px; opacity: 0; cursor: pointer;
@@ -238,7 +250,7 @@ button.subtle { color: var(--muted); }
 #log-area { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 #log {
   flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
-  padding: 18px max(56px, calc((100% - 1120px) / 2)) 18px max(18px, calc((100% - 1120px) / 2));
+  padding: 18px var(--col-right) 18px var(--col-left);
 }
 /* Sans ça, quand le fil déborde, la colonne flex écrase les blocs qui ont un overflow (sortie d'outil,
    bloc en erreur…) : le cadre devient plus petit que son texte, qui en sort. */
@@ -246,7 +258,7 @@ button.subtle { color: var(--muted); }
 .msg { white-space: pre-wrap; max-width: 100%; overflow-wrap: anywhere; font-size: 17px; line-height: 1.65; }
 .msg.user {
   align-self: flex-end; max-width: min(78%, 760px); padding: 9px 14px; scroll-margin-top: 12px;
-  background: var(--user-bubble); border: 1px solid var(--user-bubble-border); border-radius: 14px 14px 4px 14px;
+  background: var(--user-bubble); border: 1px solid var(--user-bubble-border); border-radius: var(--r-lg) var(--r-lg) 4px var(--r-lg);
 }
 .msg.user[data-channel]::before {
   content: "via " attr(data-channel); display: block; font-size: 11px; color: var(--muted);
@@ -254,10 +266,10 @@ button.subtle { color: var(--muted); }
 .msg.user.flash { animation: flash 1.4s ease-out; }
 @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 /* Réponse de l'agent : bulle pleine largeur de la colonne, neutre, pour distinguer la tienne (teintée). */
-.msg-wrap { display: flex; flex-direction: column; gap: 2px; max-width: 100%; }
+.msg-wrap { display: flex; flex-direction: column; max-width: 100%; position: relative; }
 .msg.assistant {
   background: var(--assistant); border: 1px solid var(--assistant-border);
-  border-radius: 14px 14px 14px 4px; padding: 12px 16px;
+  border-radius: var(--r-lg) var(--r-lg) var(--r-lg) 4px; padding: 12px 16px;
 }
 /* Boutons « Copier » : sur chaque bloc de code et sous chaque réponse de l'agent */
 .copy-btn {
@@ -269,7 +281,8 @@ button.subtle { color: var(--muted); }
 .code-wrap { position: relative; }
 .code-wrap .copy-btn { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity .15s; }
 .code-wrap:hover .copy-btn, .code-wrap .copy-btn:focus-visible, .code-wrap .copy-btn.done { opacity: 1; }
-.msg-wrap > .copy-btn { align-self: flex-start; opacity: 0; border-color: transparent; background: none; padding: 2px 4px; }
+/* Dans le coin bas droit de la bulle, sans réserver de place sous elle */
+.msg-wrap > .copy-btn { position: absolute; right: 8px; bottom: 6px; opacity: 0; transition: opacity .15s; }
 .msg-wrap:hover > .copy-btn, .msg-wrap > .copy-btn:focus-visible, .msg-wrap > .copy-btn.done { opacity: 1; }
 @media (hover: none) { .code-wrap .copy-btn, .msg-wrap > .copy-btn { opacity: 1; } }
 
@@ -294,7 +307,7 @@ button.subtle { color: var(--muted); }
 .md ol > li::marker { font-weight: 600; font-variant-numeric: tabular-nums; }
 .md li > ul, .md li > ol { margin: 3px 0; }
 .md code { font-family: var(--font-mono); font-size: .88em; color: var(--md-code-fg); background: var(--md-code-bg); padding: 1px 5px; border-radius: 4px; }
-.md pre { max-height: none; margin: 0 0 10px; padding: 12px 14px; line-height: 1.45; background: var(--code); border: 1px solid var(--border); border-radius: 8px; position: relative; }
+.md pre { max-height: none; margin: 0 0 10px; padding: 12px 14px; line-height: 1.45; background: var(--code); border: 1px solid var(--border); border-radius: var(--r-md); position: relative; }
 .md pre[data-lang]::before {
   content: attr(data-lang); position: absolute; top: 4px; right: 10px; font-size: 10px; color: var(--muted);
   text-transform: lowercase; pointer-events: none;
@@ -335,36 +348,48 @@ button.subtle { color: var(--muted); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 650; }
 
-/* ---------- Navigation entre tes messages ---------- */
-#prompt-nav {
-  position: absolute; right: max(12px, calc((100% - 1120px) / 2 - 44px)); bottom: 14px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 5;
+/* ---------- Navigation entre tes messages ----------
+   Dans la barre au-dessus de la saisie : ↑ n/N ↓ à gauche (le sommaire s'ouvre vers le haut), « Revenir en bas » à droite. */
+.segmented-nav { display: inline-flex; height: 28px; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; background: var(--panel); }
+.segmented-nav button {
+  height: 100%; border: none; border-radius: 0; background: none; padding: 0 9px; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
 }
-#prompt-nav > button {
-  width: 32px; height: 28px; padding: 0; display: grid; place-items: center; font-size: 11px;
-  background: color-mix(in srgb, var(--panel) 92%, transparent); color: var(--muted);
-  border: 1px solid var(--border); border-radius: 8px; backdrop-filter: blur(4px);
-}
-#prompt-nav > button:not(:disabled):hover { color: var(--text); border-color: var(--accent); }
-#prompt-nav > button:disabled { opacity: .4; cursor: default; }
-#prompt-count { width: auto !important; min-width: 32px; padding: 0 6px !important; font-variant-numeric: tabular-nums; font-size: 10px !important; }
-#prompt-bottom { color: var(--accent) !important; }
+.segmented-nav button + button { border-left: 1px solid var(--border); }
+.segmented-nav button:not(:disabled):hover { color: var(--text); background: var(--bg); }
+#prompt-count { min-width: 52px; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); }
+/* Sommaire : recherche en haut, liste qui défile, aperçu de deux lignes par message */
 #prompt-list {
-  position: absolute; right: 40px; bottom: 0; width: min(440px, 70vw); max-height: 55vh; overflow-y: auto;
-  margin: 0; padding: 6px; list-style: none; background: var(--panel); border: 1px solid var(--border);
-  border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+  left: 0; right: auto; top: auto; bottom: calc(100% + 6px); width: min(540px, 86vw); max-height: min(65vh, 600px);
+  padding: 8px; gap: 6px;
 }
-#prompt-list li {
-  display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; cursor: pointer;
-  font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+#prompt-filter { flex: none; font-size: 13.5px; padding: 7px 10px; }
+#prompt-options { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0 2px 0 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+/* flex-shrink: 0 : sinon la liste (colonne flex à hauteur limitée) écrase ses lignes au lieu de défiler */
+#prompt-options li {
+  flex-shrink: 0; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: start;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
 }
-#prompt-list li:hover, #prompt-list li:focus-visible { background: var(--bg); outline: none; }
-#prompt-list li[aria-selected="true"] { background: var(--user-bubble); }
-#prompt-list .n { flex: none; min-width: 18px; color: var(--accent); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+#prompt-options li[aria-selected="true"] { background: var(--bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+#prompt-options li.current { background: var(--user-bubble); }
+#prompt-options .n { color: var(--accent); font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.45; padding-top: 1px; }
+#prompt-options .body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#prompt-options .text {
+  font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+#prompt-options .meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#prompt-options .meta:empty { display: none; }
+#prompt-options mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+#prompt-empty { margin: 0; padding: 14px 8px; text-align: center; font-size: 13px; color: var(--muted); }
+#prompt-bottom {
+  margin-left: auto; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; color: var(--text);
+}
+#prompt-bottom:hover { border-color: var(--accent); }
 
 /* Demandes de l'agent : questionnaire ou permission */
 .ask {
-  max-width: 100%; border: 1px solid var(--accent); border-radius: 10px; background: var(--panel);
+  max-width: 100%; border: 1px solid var(--accent); border-radius: var(--r-lg); background: var(--assistant);
   padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
 }
 .ask.sending { opacity: .6; pointer-events: none; }
@@ -420,18 +445,28 @@ button.subtle { color: var(--muted); }
 .ask-answer .q::after { content: " →"; }
 @media (max-width: 700px) { .ask-main.with-preview { grid-template-columns: 1fr; } }
 
-.tool { font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; max-width: 100%; }
-.tool.error { border-color: var(--err); }
+.tool {
+  font-size: 12.5px; max-width: 100%; padding: 5px 12px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--code) 65%, transparent); color: var(--muted);
+}
+.tool + .tool { margin-top: -6px; } /* outils à la suite : regroupés */
+.tool.error { background: color-mix(in srgb, var(--err) 10%, transparent); box-shadow: inset 3px 0 0 var(--err); }
 .tool summary { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tool code { color: var(--muted); }
-pre { background: var(--code); padding: 8px; border-radius: 4px; overflow-x: auto; max-height: 300px; margin: 6px 0 2px; font-size: 12px; }
+.tool summary::marker { color: var(--muted); }
+.tool summary b { color: var(--text); font-weight: 600; }
+.tool code { color: var(--muted); font-size: 12px; }
+.tool[open] { background: var(--code); }
+pre { background: var(--code); padding: 8px 10px; border-radius: var(--r-sm); overflow-x: auto; max-height: 300px; margin: 6px 0 2px; font-size: 12px; }
 pre.error { color: var(--err); }
-.result { font-size: 11px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 4px; }
+.result { font-size: 11.5px; color: var(--muted); padding: 0 4px; margin: -4px 0 10px; font-variant-numeric: tabular-nums; }
 .result.error { color: var(--err); }
 .syslog { font-size: 11px; color: var(--muted); font-family: var(--font-mono); white-space: pre-wrap; }
 
 /* Indicateur « l'agent travaille », juste au-dessus de la zone de saisie */
-#thinking { display: flex; align-items: center; gap: 8px; padding: 6px 18px; font-size: 12px; color: var(--muted); }
+/* Barre au-dessus de la saisie, alignée sur la colonne : navigation entre tes messages, puis « Travaille… » */
+#chat-bar { display: flex; align-items: center; gap: 14px; padding: 8px var(--col-right) 0 var(--col-left); }
+#chat-bar:not(:has(> :not([hidden]))) { padding-top: 0; } /* rien à montrer : pas d'espace vide */
+#thinking { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 #thinking .dots { display: inline-flex; gap: 3px; }
 #thinking .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--busy); animation: thinking 1.2s infinite ease-in-out; }
 #thinking .dots i:nth-child(2) { animation-delay: .15s; }
@@ -441,7 +476,7 @@ pre.error { color: var(--err); }
 @keyframes thinking { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { #thinking .dots i { animation: none; opacity: .7; } }
 
-#composer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--panel); }
+#composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 8px var(--col-right) 16px var(--col-left); background: var(--bg); }
 #composer.dragging { outline: 2px dashed var(--accent); outline-offset: -4px; }
 #attachments { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .attachment { position: relative; }
@@ -454,7 +489,41 @@ pre.error { color: var(--err); }
 .msg-images { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .msg.images-only .msg-images { margin-bottom: 0; }
 .msg-images img { display: block; max-height: 180px; max-width: 100%; border-radius: 6px; }
-#composer textarea { resize: vertical; flex: 1; width: auto; min-width: 0; font-size: 17px; line-height: 1.55; }
+#composer textarea {
+  resize: none; flex: 1; width: auto; min-width: 0; font-size: 17px; line-height: 1.55; min-height: 52px; max-height: 40vh; overflow-y: auto;
+  padding: 12px 16px; background: var(--assistant); border-color: var(--assistant-border); border-radius: var(--r-lg);
+}
+#composer > button { height: 52px; padding: 0 20px; border-radius: var(--r-lg); font-weight: 600; }
+
+/* ---------- Mode voix ----------
+   Interrupteur à gauche de la saisie ; en voix, la zone de saisie prend la teinte d'accent pour qu'on ne se trompe pas. */
+#voice-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 14px !important; font-weight: 500 !important;
+  color: var(--muted); background: var(--assistant); border-color: var(--assistant-border);
+}
+#voice-toggle svg, #oral-replay svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#voice-toggle svg .wave, #oral-replay svg .wave, .voice-ic .wave { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+#voice-toggle:not([aria-pressed="true"]) .wave { opacity: .35; }
+#voice-toggle:hover { color: var(--text); border-color: var(--muted); }
+#voice-toggle[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+#composer.voice textarea {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--assistant-border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--assistant));
+}
+#oral-replay {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
+  font-size: 12.5px; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+#oral-replay:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#oral-replay:not([hidden]) { margin-left: auto; }
+#oral-replay:not([hidden]) ~ #prompt-bottom { margin-left: 8px; }
+/* Tes messages envoyés en mode voix */
+.msg.user.voice::before {
+  content: "réponse à l’oral"; display: block; font-size: 11px; color: var(--accent); padding-left: 15px; margin-bottom: 2px;
+  background: no-repeat left center / 11px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c96442' d='M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z'/%3E%3Cpath fill='none' stroke='%23c96442' stroke-width='1.6' stroke-linecap='round' d='M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4'/%3E%3C/svg%3E");
+}
+.msg.user.replay { color: var(--muted); font-style: italic; }
+@media (max-width: 700px) { #voice-toggle .label { display: none; } }
 
 dialog {
   border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text);
@@ -542,7 +611,7 @@ legend small { font-weight: normal; color: var(--muted); }
   .btn-label, #agent-tags { display: none; }
   .actions button { height: 34px; }
 
-  #log { padding: 12px 46px 12px 12px; }
+  #log { padding: 12px; }
   .msg.user { max-width: 88%; }
   #composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
   /* 16px minimum sinon iOS zoome au focus */

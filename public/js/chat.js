@@ -13,8 +13,11 @@ export function renderEvent(evt) {
   let el;
   switch (evt.type) {
     case 'user':
-      el = bubble('user', evt.text);
+      el = bubble('user', evt.replay ? 'Version orale de la dernière réponse' : evt.text);
       if (evt.channel !== 'web') el.dataset.channel = evt.channel;
+      if (evt.voice) el.classList.add('voice'); // envoyé en mode voix : réponse à l'oral
+      if (evt.replay) el.classList.add('replay');
+      if (evt.ts) el.dataset.ts = evt.ts; // heure affichée dans le sommaire des messages
       if (evt.images?.length) {
         const row = document.createElement('div');
         row.className = 'msg-images';

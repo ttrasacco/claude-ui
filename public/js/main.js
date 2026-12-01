@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { bindDialog, fillPluginMenus } from './dialog.js';
 import { bindPaste } from './paste.js';
 import { bindPromptNav } from './nav.js';
+import { bindVoiceMode } from './voicemode.js';
 import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
 import { bindTemplates } from './templates.js';
@@ -35,6 +36,7 @@ bindTemplates();
 bindVoice();
 bindPaste();
 bindPromptNav();
+bindVoiceMode();
 
 async function init() {
   state.plugins = await api('GET', '/api/plugins');

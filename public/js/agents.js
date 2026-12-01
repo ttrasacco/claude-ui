@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { clearLog, renderEvent } from './chat.js';
 import { $, isTouch } from './dom.js';
+import { renderVoiceMode } from './voicemode.js';
 import { clearPendingImages, hasPendingImages, pendingImages } from './paste.js';
 import { currentAgent, state } from './state.js';
 
@@ -37,7 +38,7 @@ export function renderAgents() {
 function agentItem(a) {
   const li = document.createElement('li');
   li.className = a.id === state.current ? 'active' : '';
-  li.innerHTML = `<span class="dot ${a.status}"></span><span class="name"></span><button class="close-agent" type="button">✕</button>`;
+  li.innerHTML = `<span class="dot ${a.status}"></span><span class="name"></span>${a.voiceMode ? VOICE_ICON : ''}<button class="close-agent" type="button">✕</button>`;
   li.querySelector('.name').textContent = a.name;
   const close = li.querySelector('.close-agent');
   close.title = `Fermer « ${a.name} »`;
@@ -60,7 +61,11 @@ const shortPath = (p) => {
   return parts.length > 4 ? `${parts.slice(0, 2).join('/')}/…/${parts.slice(-2).join('/')}` : s;
 };
 
+// Agents en mode voix : petite icône haut-parleur dans la liste.
+const VOICE_ICON = '<svg class="voice-ic" viewBox="0 0 16 16" role="img" aria-label="mode voix"><title>Mode voix</title><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8"/></svg>';
+
 function renderHeader(agent) {
+  renderVoiceMode(agent);
   $('#agent-name').textContent = agent.name;
 
   const status = $('#agent-status');
@@ -226,14 +231,23 @@ export function bindAgentActions() {
     if ((!text && !hasPendingImages()) || !state.current) return;
     const images = pendingImages();
     $('#input').value = '';
+    autoGrow();
     try {
       await api('POST', `/api/agents/${state.current}/messages`, { text, ...(images.length && { images }) });
       clearPendingImages();
     } catch (err) {
       $('#input').value = text; // rien n'est perdu : texte et images restent dans la zone de saisie
+      autoGrow();
       alert(`Message non envoyé : ${err.message}`);
     }
   };
+  // La zone de saisie grandit avec le texte (jusqu'à 40 % de la hauteur de la fenêtre), puis défile.
+  const autoGrow = () => {
+    const input = $('#input');
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight + 2, window.innerHeight * 0.4)}px`;
+  };
+  $('#input').addEventListener('input', autoGrow);
   $('#input').onkeydown = (e) => {
     // Sur mobile, Entrée = retour à la ligne ; on envoie avec le bouton.
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isTouch) { e.preventDefault(); $('#composer').requestSubmit(); }
