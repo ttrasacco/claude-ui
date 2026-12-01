@@ -93,9 +93,18 @@ export default {
 
 ## Voix : réponses orales à la demande
 
-La commande `/oral` (dans `~/.claude/commands/oral.md`) fait répondre Claude à l'oral : `/oral <question>` répond à la question, `/oral` seul reprend sa dernière réponse. L'explication passe entièrement par la voix ; le chat ne reçoit qu'une ligne de confirmation et, si l'oral y renvoie, des annexes numérotées (tableaux, schémas, code). Le texte oral est écrit dans `~/voice-inbox/<YYYYMMDD-HHMMSS>.txt`, puis `curl -X POST http://127.0.0.1:4317/voice/play` le fait lire par le Mac, même si l'onglet est fermé. Le panneau « Voix » de la barre latérale montre l'état et les derniers messages, et permet de les relire.
+La commande `/oral` fait répondre Claude à l'oral : `/oral <question>` répond à la question, `/oral` seul reprend sa dernière réponse. L'explication passe entièrement par la voix ; le chat ne reçoit qu'une ligne de confirmation et, si l'oral y renvoie, des annexes numérotées (tableaux, schémas, code). Le texte oral est écrit dans `~/voice-inbox/<YYYYMMDD-HHMMSS>.txt`, puis `curl -X POST http://127.0.0.1:4317/voice/play` le fait lire par le Mac, même si l'onglet est fermé. Le panneau « Voix » de la barre latérale montre l'état et les derniers messages, et permet de les relire.
 
-Installation (une fois) :
+La commande vit dans le repo, sous `claude/commands/oral.md`. C'est un modèle : le port et le dossier voix y sont remplis depuis `config.json` à l'installation, qui l'écrit dans `~/.claude/commands/oral.md`.
+
+```bash
+npm run oral install      # après une mise à jour du repo ou un changement de port / dossier voix
+npm run oral status       # à jour, différent ou absent
+npm run oral uninstall
+```
+
+Pour modifier `/oral`, modifier le modèle du repo puis relancer `install` : une version modifiée directement dans `~/.claude/commands/` serait remplacée (l'ancienne est gardée dans `oral.md.bak`). Au démarrage, le serveur signale un `/oral` absent ou pas à jour quand la voix est activée.
+
 
 ```bash
 brew install espeak-ng

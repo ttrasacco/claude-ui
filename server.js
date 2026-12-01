@@ -19,6 +19,7 @@ import { eventsHandler } from './routes/events.js';
 import { modeRoutes } from './routes/modes.js';
 import { templateRoutes } from './routes/templates.js';
 import { voiceRoutes } from './routes/voice.js';
+import { status as oralStatus } from './scripts/oral.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 let config;
@@ -99,6 +100,14 @@ serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
   console.log(`claude-ui → http://${HOST}:${PORT}`);
   console.log(`channels: ${Object.keys(channels).join(', ') || '—'} · mods: ${Object.keys(mods).join(', ') || '—'}`);
   console.log(`voix : inbox ${voice.inboxDir} · moteur ${voice.worker.engine}`);
+  if (config.voice.enabled) {
+    try {
+      const oral = oralStatus();
+      if (oral !== 'à jour') console.warn(`/oral ${oral === 'absent' ? 'non installé' : 'pas à jour'} : lance \`npm run oral install\``);
+    } catch (err) {
+      console.warn(`/oral : ${err.message}`);
+    }
+  }
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
