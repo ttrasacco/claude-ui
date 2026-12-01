@@ -64,6 +64,20 @@ export function agentRoutes({ manager, channels, mods }) {
       agent.send(String(text), 'web', imgs, { voice: !!agent.config.voiceMode });
       return c.json({ ok: true });
     })
+    // Commandes et skills de l'agent (palette « / ») : envoyés par claude à son démarrage.
+    // Agent à l'arrêt : on le démarre (il le sera de toute façon au prochain message) et on attend la liste.
+    .get('/agents/:id/commands', async (c) => {
+      const agent = agentOr404(c);
+      if (!agent.commands) {
+        if (!agent.proc) agent.start();
+        await new Promise((resolve) => {
+          const done = () => { clearTimeout(timer); agent.off('commands', done); resolve(); };
+          const timer = setTimeout(done, 8000);
+          agent.on('commands', done);
+        });
+      }
+      return c.json({ commands: agent.commands || [] });
+    })
     // Version orale de la dernière réponse (bouton « Écouter la dernière réponse »).
     .post('/agents/:id/oral-replay', (c) => {
       agentOr404(c).send('', 'web', [], { replay: true });

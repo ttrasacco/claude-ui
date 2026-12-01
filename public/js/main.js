@@ -4,6 +4,7 @@ import { bindDialog, fillPluginMenus } from './dialog.js';
 import { bindPaste } from './paste.js';
 import { bindPromptNav } from './nav.js';
 import { bindVoiceMode } from './voicemode.js';
+import { bindPalette } from './palette.js';
 import { bindNotifications, setOpenAgent } from './notify.js';
 import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
@@ -38,6 +39,7 @@ bindVoice();
 bindPaste();
 bindPromptNav();
 bindVoiceMode();
+bindPalette();
 bindNotifications();
 setOpenAgent((id) => { if (state.agents.some((a) => a.id === id)) selectAgent(id); });
 
