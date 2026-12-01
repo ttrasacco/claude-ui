@@ -19,7 +19,7 @@ Lance des agents Claude Code, discute avec eux depuis une app web (**channels**)
 ### Installation
 
 ```bash
-git clone <url-du-repo> claude-ui && cd claude-ui
+git clone https://github.com/ttrasacco/claude-ui.git && cd claude-ui
 npm install
 npm run setup
 npm start            # inutile si tu as choisi le lancement au démarrage
