@@ -139,7 +139,7 @@ function costLabels(evt) {
 //   ▸ 7 actions · Bash ×4 · Read ×2 · Edit                 ✓   (ou « en cours : … », ou « ✕ 1 échec »)
 // Un clic la déplie et montre chaque outil, lui-même dépliable comme avant.
 
-/** mcp__gitlab__save_note → gitlab · save_note */
+/** mcp__github__create_issue → github · create_issue */
 const toolName = (name) => name.replace(/^mcp__([^_]+(?:_[^_]+)*?)__/, '$1 · ');
 
 function addToToolGroup(log, tool) {

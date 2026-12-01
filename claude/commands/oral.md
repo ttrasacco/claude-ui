@@ -13,7 +13,7 @@ Avec `/oral`, **la réponse est orale**. La personne écoute, elle ne lit pas. T
 
 Ce qu'il faut répondre :
 - **Une demande est donnée ci-dessus** : réponds-y. Fais les recherches et lectures nécessaires comme pour une réponse normale, mais livre la réponse à l'oral.
-- **Tu as été invoqué par un autre skill** (par exemple `resume-adr` en mode oral) : le contenu est celui que ce skill t'a demandé de produire. Garde sa structure et ses exigences de fond, mais livre-le à l'oral. Ses tableaux et schémas deviennent des annexes.
+- **Tu as été invoqué par un autre skill** (par exemple un skill de résumé de document, en mode oral) : le contenu est celui que ce skill t'a demandé de produire. Garde sa structure et ses exigences de fond, mais livre-le à l'oral. Ses tableaux et schémas deviennent des annexes.
 - **Aucune demande** : fais la version orale de ta dernière réponse dans cette conversation (celle qui précède cette commande). Elle est déjà à l'écran : renvoie-y pour le détail plutôt que d'en recopier une partie en annexe.
 
 ## Les annexes
