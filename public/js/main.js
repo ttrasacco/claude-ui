@@ -1,5 +1,5 @@
 import { bindAgentActions, onAgentEvent, refreshAgents, selectAgent, setHome } from './agents.js';
-import { api, setUnauthorizedHandler } from './api.js';
+import { api } from './api.js';
 import { bindDialog, fillPluginMenus } from './dialog.js';
 import { bindPaste } from './paste.js';
 import { bindPromptNav } from './nav.js';
@@ -27,27 +27,6 @@ function connectEvents() {
   };
 }
 
-// ---------- Auth ----------
-
-function showLogin() {
-  document.body.classList.add('logged-out');
-  $('#login').hidden = false;
-  $('#token').focus();
-}
-setUnauthorizedHandler(showLogin);
-
-$('#login').onsubmit = async (e) => {
-  e.preventDefault();
-  try {
-    await api('POST', '/api/login', { token: $('#token').value });
-    $('#login').hidden = true;
-    document.body.classList.remove('logged-out');
-    init();
-  } catch (err) {
-    $('#login-error').textContent = err.message;
-  }
-};
-
 // ---------- Init ----------
 
 bindAgentActions();
@@ -58,12 +37,7 @@ bindPaste();
 bindPromptNav();
 
 async function init() {
-  try {
-    state.plugins = await api('GET', '/api/plugins');
-  } catch (err) {
-    if (err.status === 401) return; // l'écran de login est affiché
-    throw err;
-  }
+  state.plugins = await api('GET', '/api/plugins');
   fillPluginMenus();
   api('GET', '/api/defaults').then((d) => { setHome(d.home); refreshAgents(); }).catch(() => {});
   connectEvents();

@@ -12,7 +12,7 @@ export async function refreshVoice() {
   try {
     onVoiceEvent(await api('GET', '/voice/status'));
   } catch (err) {
-    if (err.status !== 401) showError(err.message);
+    showError(err.message);
   }
 }
 

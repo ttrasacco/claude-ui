@@ -32,7 +32,6 @@ install() {
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>$path_dirs</string>
-    <key>HOST</key><string>127.0.0.1</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>

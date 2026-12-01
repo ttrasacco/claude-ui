@@ -21,17 +21,9 @@ scripts/service.sh status | logs | uninstall
 
 Les logs sont dans `~/Library/Logs/claude-ui/server.log`. Le chemin de `node` et le `PATH` (claude, uv, espeak-ng) sont figés à l'installation : relancer `install` après un changement de version de node. Les variables d'environnement du shell ne sont pas transmises : les ajouter dans `EnvironmentVariables` du plist si besoin.
 
-## Mobile
+## Installer comme une app
 
-L'UI est une PWA : ouverte sur le téléphone puis « Ajouter à l'écran d'accueil », elle s'utilise comme une app (mêmes fonctions que sur desktop). Les données restent sur le Mac.
-
-Dès que le serveur écoute ailleurs que sur localhost, un token est obligatoire :
-
-```bash
-CLAUDE_UI_TOKEN=$(openssl rand -hex 32) HOST=0.0.0.0 npm start
-```
-
-Le token est demandé une fois sur le téléphone, puis gardé dans un cookie. Les clients API peuvent aussi envoyer `Authorization: Bearer <token>`.
+Dans Chrome, menu ⋮ → « Caster, enregistrer et partager » → « Installer la page en tant qu'appli » : l'UI s'ouvre alors dans sa propre fenêtre, avec une icône dans le Dock.
 
 ## Reprendre une session existante
 
@@ -102,13 +94,12 @@ cd tts && uv sync      # Python 3.12 + mlx-audio ; le modèle Voxtral (~3,5 Go) 
 - Changer de moteur : créer `tts/engines/<nom>.py` avec une classe `Engine` (`sample_rate`, `max_chars`, `synthesize(text) -> np.ndarray` et, en option, `stream(text)` qui renvoie l'audio morceau par morceau), puis lancer avec `CLAUDE_UI_TTS=<nom>`.
 - Seuls les 50 messages les plus récents sont gardés.
 - Partage : le bouton ⤴ d'un message fabrique `~/voice-inbox/<id>.m4a` (la première fois, quelques secondes), puis propose : Copier pour Slack (le fichier va dans le presse-papiers du Mac, ⌘V dans Slack), Partager… (feuille de partage du système), Afficher dans le Finder, Télécharger. Copier et Finder n'apparaissent que si l'app est ouverte sur le Mac du serveur.
-- Si `CLAUDE_UI_TOKEN` est défini, les routes `/voice/*` exigent le token comme `/api/*`. Le `curl` de `/oral` n'en envoie pas, donc il ne marche que sans token (le cas en local).
 
 ## Structure
 
 ```
 server.js            démarrage : services, routes Hono, écoute
-lib/                 agent.js, manager.js, plugins.js, sessions.js, templates.js, auth.js, events.js (bus SSE), voice/ (service + worker)
+lib/                 agent.js, manager.js, plugins.js, sessions.js, templates.js, events.js (bus SSE), voice/ (service + worker)
 routes/              agents.js, templates.js (/api), events.js (SSE), voice.js (/voice)
 tts/                 worker Python + engines/
 public/js/           front en modules ES : main, api, agents, chat, dialog, sessions, templates, voice, voice-share
@@ -122,4 +113,4 @@ public/js/           front en modules ES : main, api, agents, chat, dialog, sess
 
 `POST /voice/play` · `POST /voice/play/:id` · `POST /voice/prev` · `POST /voice/stop` · `GET /voice/status` · `GET /voice/messages` · `POST|GET /voice/messages/:id/audio` · `POST /voice/messages/:id/{copy,reveal}`
 
-⚠️ Les agents exécutent des commandes sur ta machine : le serveur n'écoute que sur `127.0.0.1` par défaut.
+⚠️ Les agents exécutent des commandes sur ta machine et l'API n'a pas d'authentification : le serveur n'écoute que sur `127.0.0.1`, sans option pour l'exposer.

@@ -5,7 +5,6 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { createAuth } from './lib/auth.js';
 import { EventBus } from './lib/events.js';
 import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
@@ -20,14 +19,9 @@ import { voiceRoutes } from './routes/voice.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4317);
-// Les agents peuvent exécuter des commandes : on n'écoute qu'en local par défaut.
-const HOST = process.env.HOST || '127.0.0.1';
-// Obligatoire dès que le serveur est joignable depuis autre chose que localhost (mobile, Tailscale, relais VPS).
-const TOKEN = process.env.CLAUDE_UI_TOKEN || '';
-if (!TOKEN && !['127.0.0.1', 'localhost', '::1'].includes(HOST)) {
-  console.error(`HOST=${HOST} sans CLAUDE_UI_TOKEN : refusé (n'importe qui pourrait exécuter des commandes sur ce Mac).`);
-  process.exit(1);
-}
+// Les agents exécutent des commandes sur ce Mac et l'API n'a pas d'authentification :
+// le serveur n'écoute qu'en local, sans exception.
+const HOST = '127.0.0.1';
 
 // ---------- Services ----------
 
@@ -52,12 +46,7 @@ voice.init();
 
 // ---------- HTTP ----------
 
-const auth = createAuth(TOKEN);
 const app = new Hono();
-
-app.route('/api', auth.routes); // /api/login, avant le contrôle d'accès
-app.use('/api/*', auth.requireAuth);
-app.use('/voice/*', auth.requireAuth);
 
 app.get('/api/events', eventsHandler(bus));
 app.route('/api', agentRoutes({ manager, channels, mods }));
@@ -80,7 +69,7 @@ app.onError((err, c) => {
 });
 
 serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
-  console.log(`claude-ui → http://${HOST}:${PORT}${TOKEN ? ' (token requis)' : ''}`);
+  console.log(`claude-ui → http://${HOST}:${PORT}`);
   console.log(`channels: ${Object.keys(channels).join(', ') || '—'} · mods: ${Object.keys(mods).join(', ') || '—'}`);
   console.log(`voix : inbox ${voice.inboxDir} · moteur ${voice.worker.engine}`);
 });

@@ -72,7 +72,7 @@
 }
 
 * { box-sizing: border-box; }
-/* Les règles `display: flex` sur #login, #chat… écrasent sinon l'attribut hidden */
+/* Les règles `display: flex` sur #chat… écrasent sinon l'attribut hidden */
 [hidden] { display: none !important; }
 body {
   margin: 0;
@@ -522,11 +522,7 @@ legend small { font-weight: normal; color: var(--muted); }
 
 .mobile-only { display: none; }
 
-/* ---------- Login ---------- */
-body.logged-out > :not(#login) { display: none !important; }
-body.logged-out { display: flex; }
-#login { margin: auto; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; }
-#login h1 { font-size: 20px; margin: 0 0 6px; text-align: center; }
+/* ---------- Erreurs ---------- */
 .error { color: var(--err); font-size: 12px; min-height: 1em; margin: 0; }
 
 /* ---------- Mobile : deux écrans, liste puis conversation ---------- */
