@@ -2,10 +2,68 @@
 
 Lance des agents Claude Code, discute avec eux depuis une app web (**channels**) et envoie leur output ailleurs que dans le terminal (**mods**).
 
+## Installer en 5 minutes (macOS)
+
+### Prérequis
+
+| Élément | Pourquoi | Installation |
+|---|---|---|
+| Node 20 ou plus | fait tourner le serveur | `brew install node` |
+| Claude Code, connecté | chaque agent est un `claude` lancé avec ton propre compte ; aucun identifiant ne vit dans le repo | [claude.com/claude-code](https://claude.com/claude-code), puis lancer `claude` une fois pour se connecter |
+| *Voix seulement :* uv | installe Python 3.12 et le moteur vocal | `brew install uv` |
+| *Voix seulement :* espeak-ng | phonétisation du français | `brew install espeak-ng` |
+| *Partage audio seulement :* ffmpeg | conversion en `.m4a` (bouton ⤴) | `brew install ffmpeg` |
+
+`npm run setup` vérifie tout ça et donne la commande à lancer pour ce qui manque.
+
+### Installation
+
 ```bash
-npm install          # une fois (hono)
-npm start            # → http://127.0.0.1:4317
+git clone <url-du-repo> claude-ui && cd claude-ui
+npm install
+npm run setup
+npm start            # inutile si tu as choisi le lancement au démarrage
 ```
+
+Puis ouvrir http://127.0.0.1:4317 (ou le port choisi).
+
+### Ce que demande `npm run setup`
+
+| Question | Effet |
+|---|---|
+| Dossier de travail | proposé par défaut à la création d'un agent (modifiable à chaque fois) |
+| Port | port du serveur, `4317` par défaut |
+| Voix (optionnelle, Mac Apple Silicon) | installe l'environnement Python (~1,3 Go), télécharge le modèle choisi et la commande `/oral`. Sans voix, tout le reste fonctionne : le panneau « Voix » affiche « voix non installée » |
+| Moteur de voix | **Voxtral** (~3,5 Go, voix naturelle, licence non commerciale) ou **Kokoro** (~300 Mo, voix plus plate, Apache 2.0) |
+| Lancement au démarrage | service macOS : claude-ui démarre à l'ouverture de session et redémarre s'il plante |
+
+Les réponses sont enregistrées dans `config.json` et reproposées au lancement suivant : relancer `npm run setup` pour changer d'avis (ajouter ou retirer la voix, changer de port…). `--dry-run` affiche ce qui serait fait sans rien modifier.
+
+### Limites de la voix
+
+- **Mac Apple Silicon uniquement** (M1 et suivants) : les moteurs passent par MLX. Sur un Mac Intel, la voix n'est pas proposée.
+- **Voxtral : licence CC-BY-NC**, usage non commercial uniquement. Kokoro n'a pas cette restriction.
+
+### Mettre à jour
+
+```bash
+git pull
+npm install
+npm run setup        # entrée à chaque question pour garder les réponses ; met /oral à jour et redémarre le service
+```
+
+Sans service, redémarrer `npm start`.
+
+### Désinstaller
+
+```bash
+npm run setup        # répondre non à la voix (propose de supprimer Python et les modèles) et au lancement au démarrage
+cd .. && rm -rf claude-ui
+```
+
+Restent sur le Mac, à supprimer à la main si besoin : `~/voice-inbox/` (messages oraux) et `~/Library/Logs/claude-ui/` (logs).
+
+## Fonctionnement
 
 Chaque agent est un process `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio`, avec son dossier de travail, son modèle, son mode de permissions et son rôle (system prompt). La session est sauvegardée dans `data/` et reprise (`--resume`) après un redémarrage.
 
@@ -27,6 +85,8 @@ Les réglages propres à chaque Mac sont dans `config.json`, à la racine. Ce fi
 Une variable d'environnement l'emporte sur `config.json`, qui l'emporte sur la valeur par défaut. Sans `config.json`, l'appli démarre avec les valeurs par défaut.
 
 ## En arrière-plan (lancé au démarrage)
+
+Installé par `npm run setup`, ou à la main :
 
 ```bash
 scripts/service.sh install    # LaunchAgent macOS : démarre au login, relancé s'il plante
@@ -105,26 +165,24 @@ npm run oral uninstall
 
 Pour modifier `/oral`, modifier le modèle du repo puis relancer `install` : une version modifiée directement dans `~/.claude/commands/` serait remplacée (l'ancienne est gardée dans `oral.md.bak`). Au démarrage, le serveur signale un `/oral` absent ou pas à jour quand la voix est activée.
 
-
-```bash
-brew install espeak-ng
-cd tts && uv sync      # Python 3.12 + mlx-audio ; le modèle Voxtral (~3,5 Go) se télécharge au premier lancement
-```
+L'installation (environnement Python dans `tts/.venv`, modèle dans le cache Hugging Face `~/.cache/huggingface/hub`) passe par `npm run setup`. Sans elle, ou sur un Mac Intel, le serveur ne lance pas le moteur et le comportement « Voix » n'est pas proposé.
 
 - Moteur par défaut : Voxtral 4B TTS (Mistral, 6 bits) via mlx-audio, voix `fr_female`, en mode continu (premier son en environ 0,5 s). Le texte lui est envoyé paragraphe par paragraphe, pour qu'il place lui-même l'intonation et les pauses. ⚠️ Les poids sont sous licence CC-BY-NC (usage non commercial).
 - Alternative plus légère et plus rapide, mais voix plus plate : `CLAUDE_UI_TTS=kokoro` (Kokoro-82M, voix `ff_siwis`, Apache 2.0).
 - Le moteur tourne dans un process Python lancé par le serveur (`tts/worker.py`) et n'est chargé qu'une fois.
 - Variables : `CLAUDE_UI_VOICE_INBOX` (défaut `~/voice-inbox`), `CLAUDE_UI_TTS` (moteur), `CLAUDE_UI_TTS_VOICE` (ex. `fr_male`), `CLAUDE_UI_TTS_MODEL`, `CLAUDE_UI_TTS_STREAM_INTERVAL` (Voxtral, défaut 0,8 s), `CLAUDE_UI_TTS_SPEED` (Kokoro).
 - Changer de moteur : créer `tts/engines/<nom>.py` avec une classe `Engine` (`sample_rate`, `max_chars`, `synthesize(text) -> np.ndarray` et, en option, `stream(text)` qui renvoie l'audio morceau par morceau), puis lancer avec `CLAUDE_UI_TTS=<nom>`.
-- Seuls les 50 messages les plus récents sont gardés.
-- Partage : le bouton ⤴ d'un message fabrique `~/voice-inbox/<id>.m4a` (la première fois, quelques secondes), puis propose : Copier pour Slack (le fichier va dans le presse-papiers du Mac, ⌘V dans Slack), Partager… (feuille de partage du système), Afficher dans le Finder, Télécharger. Copier et Finder n'apparaissent que si l'app est ouverte sur le Mac du serveur.
+- Seuls les 50 messages les plus récents de chaque conversation sont gardés.
+- Partage : le bouton ⤴ d'un message fabrique `~/voice-inbox/<id>.m4a` (la première fois, quelques secondes), puis propose (il faut `ffmpeg`) : Copier pour Slack (le fichier va dans le presse-papiers du Mac, ⌘V dans Slack), Partager… (feuille de partage du système), Afficher dans le Finder, Télécharger. Copier et Finder n'apparaissent que si l'app est ouverte sur le Mac du serveur.
 
 ## Structure
 
 ```
 server.js            démarrage : services, routes Hono, écoute
-lib/                 agent.js, manager.js, plugins.js, sessions.js, templates.js, events.js (bus SSE), voice/ (service + worker)
-routes/              agents.js, templates.js (/api), events.js (SSE), voice.js (/voice)
+lib/                 agent.js, manager.js, config.js, modes.js, plugins.js, sessions.js, templates.js, events.js (bus SSE), voice/ (service, worker, partage, disponibilité)
+routes/              agents.js, modes.js, templates.js (/api), events.js (SSE), voice.js (/voice)
+scripts/             setup.js (npm run setup), oral.js (npm run oral), service.sh (lancement au démarrage)
+claude/commands/     modèle de la commande /oral
 tts/                 worker Python + engines/
 public/js/           front en modules ES : main, api, agents, chat, dialog, sessions, templates, voice, voice-share
 ```
@@ -133,8 +191,8 @@ public/js/           front en modules ES : main, api, agents, chat, dialog, sess
 
 `GET /api/agents` · `POST /api/agents` · `PATCH|DELETE /api/agents/:id` · `GET /api/agents/:id/history` · `POST /api/agents/:id/messages {text}` · `POST /api/agents/:id/{start,stop,interrupt}` · `POST /api/agents/:id/asks/:requestId {decision: answer|allow|always|deny, answers?, message?}` · `GET /api/events` (SSE)
 
-`GET /api/sessions?cwd=<dossier>` · `GET /api/templates` · `POST /api/templates {name, description?, fromAgent | config}` · `DELETE /api/templates/:id`
+`GET /api/sessions?cwd=<dossier>` · `GET|POST /api/modes` · `PATCH|DELETE /api/modes/:id` · `GET /api/templates` · `POST /api/templates {name, description?, fromAgent | config}` · `DELETE /api/templates/:id`
 
-`POST /voice/play` · `POST /voice/play/:id` · `POST /voice/prev` · `POST /voice/stop` · `GET /voice/status` · `GET /voice/messages` · `POST|GET /voice/messages/:id/audio` · `POST /voice/messages/:id/{copy,reveal}`
+`POST /voice/play` · `POST /voice/play/:id` · `POST /voice/prev` · `POST /voice/stop` · `GET /voice/status` · `GET /voice/messages` · `DELETE /voice/messages/:id` · `POST|GET /voice/messages/:id/audio` · `POST /voice/messages/:id/{copy,reveal}`
 
 ⚠️ Les agents exécutent des commandes sur ta machine et l'API n'a pas d'authentification : le serveur n'écoute que sur `127.0.0.1`, sans option pour l'exposer.
