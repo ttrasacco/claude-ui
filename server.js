@@ -10,6 +10,7 @@ import { EventBus } from './lib/events.js';
 import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
 import { ModeStore } from './lib/modes.js';
+import { renderVoicePrompt, voiceAllowedTools } from './lib/oral.js';
 import { TemplateStore } from './lib/templates.js';
 import { voiceAvailability } from './lib/voice/availability.js';
 import { VoiceService } from './lib/voice/service.js';
@@ -47,6 +48,18 @@ manager.restore();
 const templates = new TemplateStore({ dataDir: path.join(ROOT, 'data') });
 const voiceStatus = voiceAvailability({ enabled: config.voice.enabled, ttsDir: path.join(ROOT, 'tts') });
 const modes = new ModeStore({ dataDir: path.join(ROOT, 'data'), voiceAvailable: voiceStatus.available });
+// Comportement actif d'un agent : son prompt système et ses outils autorisés, donnés au lancement de claude.
+manager.launchExtras = (agentConfig) => {
+  const mode = modes.forAgent(agentConfig);
+  if (mode.id === 'voice') return { systemPrompt: renderVoicePrompt(config), allowedTools: voiceAllowedTools(config) };
+  if (mode.instruction) {
+    return {
+      systemPrompt: `# Comportement « ${mode.name} » (claude-ui)\n\nLes messages de l'utilisateur qui commencent par « [${mode.name}] » `
+        + `suivent cette consigne : ${mode.instruction}\nLes autres messages : réponds normalement.`,
+    };
+  }
+  return {};
+};
 
 const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: config.voice.engine, voice: config.voice.voice });
 const voice = new VoiceService({

@@ -10,32 +10,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../lib/config.js';
+import { renderOralCommand } from '../lib/oral.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TEMPLATE = path.join(ROOT, 'claude', 'commands', 'oral.md');
 const COMMANDS_DIR = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'commands');
 const TARGET = path.join(COMMANDS_DIR, 'oral.md');
 
-/** Le modèle rempli avec la config de ce Mac. */
-export function render(config = loadConfig(ROOT)) {
-  const inbox = path.resolve(config.voice.inboxDir);
-  // Le chemin finit dans une chaîne shell entre guillemets doubles et dans une règle de permission.
-  if (/["$`\\]/.test(inbox)) throw new Error(`dossier voix non pris en charge (caractère spécial) : ${inbox}`);
-  const home = os.homedir();
-  // /oral reçoit le droit d'écrire dans ce dossier sans demander : jamais le dossier perso entier.
-  if (inbox === home || inbox === path.parse(inbox).root) throw new Error(`le dossier voix doit être un dossier dédié, pas ${inbox}`);
-  const rel = inbox.startsWith(home + path.sep) ? inbox.slice(home.length + 1) : null;
-  const values = {
-    // Règles de permission de Claude Code : ~/… depuis le dossier perso, //… pour un chemin absolu.
-    INBOX_RULE: rel === null ? `/${inbox}` : `~/${rel}`,
-    INBOX_SHELL: rel === null ? inbox : `$HOME/${rel}`,
-    PORT: String(config.port),
-  };
-  return fs.readFileSync(TEMPLATE, 'utf8').replace(/\{\{(\w+)\}\}/g, (m, key) => {
-    if (!(key in values)) throw new Error(`variable inconnue dans ${TEMPLATE} : ${m}`);
-    return values[key];
-  });
-}
+/** Le modèle rempli avec la config de ce Mac (voir lib/oral.js). */
+export const render = (config = loadConfig(ROOT)) => renderOralCommand(config);
 
 /** 'absent' | 'à jour' | 'différent' (ancienne version, autre config ou modifié à la main). */
 export function status(content = render()) {
