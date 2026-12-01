@@ -38,6 +38,10 @@
         <button id="voice-prev" aria-label="Précédent" title="Précédent">⏮</button>
         <button id="voice-stop" aria-label="Stop" title="Stop">■</button>
       </div>
+      <div class="voice-view" role="radiogroup" aria-label="Messages affichés">
+        <button type="button" data-view="conversation" role="radio" title="Messages oraux de la conversation affichée (Lire et ⏮ s'y limitent)">Cette conversation</button>
+        <button type="button" data-view="all" role="radio" title="Tous les messages oraux, rangés par conversation">Toutes</button>
+      </div>
       <p id="voice-error" class="error"></p>
       <ul id="voice-messages"></ul>
     </section>

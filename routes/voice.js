@@ -6,12 +6,13 @@ export const audioFileName = (id) => `claude-oral-${id}.m4a`;
 /** Routes /voice : lecture à la demande des messages oraux (voir lib/voice/service.js) et partage. */
 export function voiceRoutes(voice, sharing) {
   return new Hono()
-    .post('/play', (c) => c.json(voice.play()))
+    // ?agent=<id> : limite « Lire » / « Précédent » / la liste à une conversation ('none' : hors claude-ui).
+    .post('/play', (c) => c.json(voice.play(undefined, c.req.query('agent'))))
     .post('/play/:id', (c) => c.json(voice.play(c.req.param('id'))))
-    .post('/prev', (c) => c.json(voice.prev()))
+    .post('/prev', (c) => c.json(voice.prev(c.req.query('agent'))))
     .post('/stop', (c) => c.json(voice.stop()))
     .get('/status', (c) => c.json(voice.snapshot()))
-    .get('/messages', (c) => c.json(voice.messages(Number(c.req.query('limit')) || undefined)))
+    .get('/messages', (c) => c.json(voice.messages({ limit: Number(c.req.query('limit')) || undefined, agent: c.req.query('agent') })))
 
     // ---------- Partage ----------
     // Prépare le fichier audio (synthèse + AAC) ; immédiat s'il existe déjà.

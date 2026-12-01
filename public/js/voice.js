@@ -1,12 +1,19 @@
 import { api } from './api.js';
 import { $ } from './dom.js';
+import { state } from './state.js';
 import { attachShare, initShare } from './voice-share.js';
 
 // ---------- Panneau Voix : lecture à la demande des messages oraux (/oral) ----------
 // L'état arrive par SSE ({ type: 'voice', … }), y compris quand la lecture est lancée par curl.
+// Deux vues : « Cette conversation » (les messages de l'agent affiché ; Lire et Précédent s'y limitent)
+// et « Toutes » (rangée par conversation, la plus récente d'abord).
 
 let snapshot = null;
-let listedLatest; // id du message le plus récent affiché dans la liste
+let listedLatest; // id du message le plus récent connu
+let allMessages = []; // tous les messages, avec leur conversation d'origine
+let view = 'conversation';
+try { view = localStorage.getItem('voice-view') || 'conversation'; } catch {}
+const scoped = () => view === 'conversation' && state.current; // Lire / Précédent limités à la conversation
 
 export async function refreshVoice() {
   try {
@@ -24,24 +31,66 @@ export function onVoiceEvent(snap) {
 }
 
 async function refreshMessages() {
-  const messages = await api('GET', '/voice/messages');
-  listedLatest = messages[0]?.id ?? null;
+  allMessages = await api('GET', '/voice/messages');
+  listedLatest = allMessages[0]?.id ?? null;
+  renderMessages();
+}
+
+function item(m) {
+  const li = document.createElement('li');
+  li.dataset.id = m.id;
+  li.innerHTML = `<button class="voice-item-play" aria-label="Lire">▶</button><div><time></time><p></p></div>`;
+  li.querySelector('time').textContent = formatTime(m.createdAt);
+  li.querySelector('time').dateTime = m.createdAt;
+  li.querySelector('p').textContent = m.preview;
+  li.querySelector('button').onclick = () => run(`/voice/play/${encodeURIComponent(m.id)}`);
+  attachShare(li, m.id);
+  return li;
+}
+
+function empty(html) {
+  const li = document.createElement('li');
+  li.className = 'voice-empty';
+  li.innerHTML = html;
+  return li;
+}
+
+function renderMessages() {
+  for (const b of document.querySelectorAll('.voice-view button')) b.setAttribute('aria-checked', String(b.dataset.view === view));
   const ul = $('#voice-messages');
   ul.innerHTML = '';
-  if (!messages.length) {
-    ul.innerHTML = '<li class="voice-empty">Aucun message oral. Tape <code>/oral</code> dans Claude Code.</li>';
+  if (view === 'conversation') {
+    const mine = state.current ? allMessages.filter((m) => m.agentId === state.current) : [];
+    if (!mine.length) {
+      ul.append(empty(state.current
+        ? 'Aucun message oral dans cette conversation. Choisis le comportement <b>Voix</b> (⌥V) pour que l’agent te réponde à l’oral.'
+        : 'Ouvre une conversation pour voir ses messages oraux.'));
+    }
+    for (const m of mine) ul.append(item(m));
+  } else {
+    if (!allMessages.length) ul.append(empty('Aucun message oral. Choisis le comportement <b>Voix</b> (⌥V) dans une conversation.'));
+    // Une section par conversation, dans l'ordre de leur message le plus récent ; la conversation affichée d'abord.
+    const groups = new Map();
+    for (const m of allMessages) {
+      const key = m.agentId || 'none';
+      if (!groups.has(key)) groups.set(key, { name: m.agentId ? m.agentName : null, closed: m.agentClosed, list: [] });
+      groups.get(key).list.push(m);
+    }
+    const ordered = [...groups].sort(([a], [b]) => (b === state.current) - (a === state.current));
+    for (const [key, g] of ordered) {
+      const head = document.createElement('li');
+      head.className = `voice-group${key === state.current ? ' current' : ''}`;
+      head.setAttribute('role', 'presentation');
+      head.textContent = key === 'none' ? 'Hors claude-ui (terminal…)' : `${g.name || 'Conversation'}${g.closed ? ' · fermée' : ''}`;
+      const count = document.createElement('span');
+      count.textContent = g.list.length;
+      head.append(count);
+      ul.append(head);
+      for (const m of g.list) ul.append(item(m));
+    }
   }
-  for (const m of messages) {
-    const li = document.createElement('li');
-    li.dataset.id = m.id;
-    li.innerHTML = `<button class="voice-item-play" aria-label="Lire">▶</button><div><time></time><p></p></div>`;
-    li.querySelector('time').textContent = formatTime(m.createdAt);
-    li.querySelector('time').dateTime = m.createdAt;
-    li.querySelector('p').textContent = m.preview;
-    li.querySelector('button').onclick = () => run(`/voice/play/${encodeURIComponent(m.id)}`);
-    attachShare(li, m.id);
-    ul.append(li);
-  }
+  $('#voice-play').title = scoped() ? 'Lire le dernier message de cette conversation' : 'Lire le dernier message';
+  $('#voice-prev').title = scoped() ? 'Message précédent de cette conversation' : 'Message précédent';
   highlightCurrent();
 }
 
@@ -112,7 +161,17 @@ export function bindVoice() {
   };
   try { setCollapsed(localStorage.getItem('voice-collapsed') === '1'); } catch {}
   $('#voice-collapse').onclick = () => setCollapsed(!panel.classList.contains('collapsed'));
-  $('#voice-play').onclick = () => run('/voice/play');
-  $('#voice-prev').onclick = () => run('/voice/prev');
+  const agentParam = () => (scoped() ? `?agent=${encodeURIComponent(state.current)}` : '');
+  $('#voice-play').onclick = () => run(`/voice/play${agentParam()}`);
+  $('#voice-prev').onclick = () => run(`/voice/prev${agentParam()}`);
+  for (const b of document.querySelectorAll('.voice-view button')) {
+    b.onclick = () => {
+      view = b.dataset.view;
+      try { localStorage.setItem('voice-view', view); } catch {}
+      renderMessages();
+    };
+  }
+  // Autre conversation affichée : la vue « Cette conversation » suit.
+  window.addEventListener('agent-selected', () => renderMessages());
   $('#voice-stop').onclick = () => run('/voice/stop');
 }

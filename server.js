@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
@@ -52,6 +53,21 @@ const voice = new VoiceService({
   bus,
 });
 voice.sharing = new VoiceSharing({ voice, worker: ttsWorker });
+// Chaque message oral est rattaché à la conversation qui l'écrit (outil Write vers l'inbox, via /oral).
+voice.agentName = (id) => manager.get(id)?.name || null;
+const attributeVoice = (agent, evt) => {
+  if (evt.type !== 'tool_use' || (evt.name !== 'Write' && evt.name !== 'Edit')) return;
+  const id = voice.idOfFile(evt.input?.file_path);
+  if (id) voice.attribute(id, { agentId: agent.id, agentName: agent.name, sessionId: agent.sessionId });
+};
+manager.on('event', (evt) => {
+  const agent = manager.get(evt.agentId);
+  if (agent) attributeVoice(agent, evt);
+});
+// Messages déjà dans l'inbox : leur conversation se retrouve dans l'historique des agents
+// (avant le premier nettoyage, qui garde un nombre de messages par conversation).
+fs.mkdirSync(voice.inboxDir, { recursive: true });
+for (const agent of manager.agents.values()) for (const evt of agent.history) attributeVoice(agent, evt);
 voice.init();
 
 // ---------- HTTP ----------

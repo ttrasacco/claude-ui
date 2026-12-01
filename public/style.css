@@ -179,7 +179,20 @@ aside h1 { font-size: 15px; margin: 0; }
 #voice-collapse { display: inline-flex; align-items: center; gap: 6px; border: none; background: none; padding: 2px 4px 2px 0; margin-right: 2px; color: inherit; }
 #voice-collapse::before { content: "▾"; font-size: 11px; color: var(--muted); transition: transform .15s; }
 #voice.collapsed #voice-collapse::before { transform: rotate(-90deg); }
-#voice.collapsed #voice-messages, #voice.collapsed #voice-error { display: none; }
+#voice.collapsed #voice-messages, #voice.collapsed #voice-error, #voice.collapsed .voice-view { display: none; }
+/* Vue : messages de la conversation affichée, ou tous rangés par conversation */
+.voice-view [data-view="all"] { flex: 0 0 auto; padding: 0 12px; }
+.voice-view { display: flex; margin: 0 6px; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); }
+.voice-view button { flex: 1 1 auto; height: 24px; padding: 0 6px; white-space: nowrap; border: none; border-radius: 6px; background: none; font-size: 11.5px; color: var(--muted); }
+.voice-view button[aria-checked="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
+#voice-messages .voice-group {
+  display: flex; justify-content: space-between; gap: 8px; padding: 10px 6px 3px; font-size: 11px; font-weight: 600;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .03em; border-radius: 0; background: none !important;
+}
+#voice-messages .voice-group:first-child { padding-top: 2px; }
+#voice-messages .voice-group.current { color: var(--accent); }
+#voice-messages .voice-group span { font-variant-numeric: tabular-nums; font-weight: 500; }
+#voice-messages .voice-empty b { color: var(--text); }
 #voice .status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-controls { display: flex; gap: 6px; padding: 0 6px; }
 .voice-controls #voice-play { flex: 1; }

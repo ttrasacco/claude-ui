@@ -241,6 +241,7 @@ function renderThinking(agent) {
 export async function selectAgent(id, { focus = true } = {}) {
   state.current = id;
   markSeen(id);
+  window.dispatchEvent(new CustomEvent('agent-selected', { detail: id })); // ex. panneau Voix
   $('#empty').hidden = true;
   $('#chat').hidden = false;
   document.body.classList.add('show-chat');
