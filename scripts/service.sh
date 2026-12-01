@@ -44,7 +44,7 @@ install() {
 EOF
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
   launchctl bootstrap "$DOMAIN" "$PLIST"
-  echo "installé : $PLIST (node $node) → http://127.0.0.1:${PORT:-4317}"
+  echo "installé : $PLIST (node $node) → http://127.0.0.1:$("$node" --input-type=module -e "import { loadConfig } from '$ROOT/lib/config.js'; console.log(loadConfig('$ROOT').port)")"
 }
 
 case ${1:-} in

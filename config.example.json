@@ -1,0 +1,10 @@
+{
+  "port": 4317,
+  "defaultCwd": "~",
+  "voice": {
+    "enabled": false,
+    "engine": "voxtral",
+    "voice": null,
+    "inboxDir": "~/voice-inbox"
+  }
+}

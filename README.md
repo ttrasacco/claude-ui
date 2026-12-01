@@ -9,7 +9,22 @@ npm start            # → http://127.0.0.1:4317
 
 Chaque agent est un process `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio`, avec son dossier de travail, son modèle, son mode de permissions et son rôle (system prompt). La session est sauvegardée dans `data/` et reprise (`--resume`) après un redémarrage.
 
-Par défaut : dossier de travail `~/mpcty` (surchargeable via `CLAUDE_UI_CWD`), nom `agent-N`.
+Nom par défaut : `agent-N`.
+
+## Configuration
+
+Les réglages propres à chaque Mac sont dans `config.json`, à la racine. Ce fichier est local et ignoré par git ; `config.example.json` en donne le format :
+
+| Clé | Défaut | Variable d'environnement |
+|---|---|---|
+| `port` | `4317` | `PORT` |
+| `defaultCwd` : dossier de travail proposé à la création d'un agent | `~` | `CLAUDE_UI_CWD` |
+| `voice.enabled` | `false` | `CLAUDE_UI_VOICE` (`0` / `1`) |
+| `voice.engine` : `voxtral` ou `kokoro` | `voxtral` | `CLAUDE_UI_TTS` |
+| `voice.voice` : `null` pour la voix par défaut du moteur | `null` | `CLAUDE_UI_TTS_VOICE` |
+| `voice.inboxDir` | `~/voice-inbox` | `CLAUDE_UI_VOICE_INBOX` |
+
+Une variable d'environnement l'emporte sur `config.json`, qui l'emporte sur la valeur par défaut. Sans `config.json`, l'appli démarre avec les valeurs par défaut.
 
 ## En arrière-plan (lancé au démarrage)
 

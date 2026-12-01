@@ -1,10 +1,10 @@
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { loadConfig } from './lib/config.js';
 import { EventBus } from './lib/events.js';
 import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
@@ -18,7 +18,14 @@ import { templateRoutes } from './routes/templates.js';
 import { voiceRoutes } from './routes/voice.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT || 4317);
+let config;
+try {
+  config = loadConfig(ROOT);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+const PORT = config.port;
 // Les agents exécutent des commandes sur ce Mac et l'API n'a pas d'authentification :
 // le serveur n'écoute qu'en local, sans exception.
 const HOST = '127.0.0.1';
@@ -29,14 +36,14 @@ const bus = new EventBus();
 
 const channels = await loadPlugins(path.join(ROOT, 'channels'));
 const mods = await loadPlugins(path.join(ROOT, 'mods'));
-const manager = new AgentManager({ dataDir: path.join(ROOT, 'data'), channels, mods });
+const manager = new AgentManager({ dataDir: path.join(ROOT, 'data'), defaultCwd: config.defaultCwd, channels, mods });
 manager.on('event', (evt) => bus.publish(evt));
 manager.restore();
 const templates = new TemplateStore({ dataDir: path.join(ROOT, 'data') });
 
-const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: process.env.CLAUDE_UI_TTS || 'voxtral' });
+const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: config.voice.engine, voice: config.voice.voice });
 const voice = new VoiceService({
-  inboxDir: process.env.CLAUDE_UI_VOICE_INBOX || path.join(os.homedir(), 'voice-inbox'),
+  inboxDir: config.voice.inboxDir,
   keep: 50,
   worker: ttsWorker,
   bus,

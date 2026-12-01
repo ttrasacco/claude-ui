@@ -1,6 +1,7 @@
 node_modules/
 tts/.venv/
 data/
+config.json
 public/vendor/
 __pycache__/
 .DS_Store

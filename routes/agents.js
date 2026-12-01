@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { DEFAULT_CWD, expandHome } from '../lib/manager.js';
+import { expandHome } from '../lib/config.js';
 import { describePlugins } from '../lib/plugins.js';
 import { listSessions } from '../lib/sessions.js';
 
@@ -37,11 +37,11 @@ export function agentRoutes({ manager, channels, mods }) {
 
   return new Hono()
     .get('/plugins', (c) => c.json({ channels: describePlugins(channels), mods: describePlugins(mods) }))
-    .get('/defaults', (c) => c.json({ name: manager.defaultName(), cwd: DEFAULT_CWD, home: os.homedir() }))
+    .get('/defaults', (c) => c.json({ name: manager.defaultName(), cwd: manager.defaultCwd, home: os.homedir() }))
     .get('/agents', (c) => c.json(manager.list()))
     // Sessions Claude Code existantes d'un dossier (pour --resume), avec l'agent qui l'utilise déjà le cas échéant.
     .get('/sessions', (c) => {
-      const cwd = expandHome(c.req.query('cwd')?.trim() || DEFAULT_CWD);
+      const cwd = expandHome(c.req.query('cwd')?.trim() || manager.defaultCwd);
       const usedBy = new Map(manager.list().filter((a) => a.sessionId).map((a) => [a.sessionId, a.name]));
       return c.json({ cwd, sessions: listSessions(cwd).map((s) => ({ ...s, usedBy: usedBy.get(s.id) || null })) });
     })
