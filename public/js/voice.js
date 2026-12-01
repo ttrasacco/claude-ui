@@ -27,7 +27,8 @@ export async function refreshVoice() {
 export function onVoiceEvent(snap) {
   snapshot = snap;
   renderStatus();
-  if (snap.latest !== listedLatest || snap.count !== listedCount) refreshMessages();
+  if (!snap.available) renderUnavailable();
+  else if (snap.latest !== listedLatest || snap.count !== listedCount) refreshMessages();
   else highlightCurrent();
 }
 
@@ -76,6 +77,7 @@ function empty(html) {
 }
 
 function renderMessages() {
+  if (snapshot && !snapshot.available) return renderUnavailable();
   for (const b of document.querySelectorAll('.voice-view button')) b.setAttribute('aria-checked', String(b.dataset.view === view));
   const ul = $('#voice-messages');
   ul.innerHTML = '';
@@ -114,10 +116,26 @@ function renderMessages() {
   highlightCurrent();
 }
 
+/** Voix non disponible (Mac non compatible, pas installée) : le panneau ne garde que l'explication. */
+function renderUnavailable() {
+  const ul = $('#voice-messages');
+  ul.innerHTML = '';
+  const li = empty('');
+  li.textContent = snapshot.unavailable.hint;
+  ul.append(li);
+}
+
 function renderStatus() {
   const { status, progress, engine, error } = snapshot;
   const dot = $('#voice-dot');
   const label = $('#voice-status');
+  $('#voice').classList.toggle('unavailable', !snapshot.available);
+  if (!snapshot.available) {
+    label.textContent = snapshot.unavailable.label;
+    label.title = snapshot.unavailable.hint;
+    dot.className = 'dot';
+    return;
+  }
   let text; let cls;
   if (engine.state === 'failed') { text = 'moteur indisponible'; cls = 'error'; }
   else if (status === 'speaking') { text = progress ? `en lecture · ${progress.index + 1}/${progress.total}` : 'en lecture'; cls = 'busy'; }

@@ -11,6 +11,7 @@ import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
 import { ModeStore } from './lib/modes.js';
 import { TemplateStore } from './lib/templates.js';
+import { voiceAvailability } from './lib/voice/availability.js';
 import { VoiceService } from './lib/voice/service.js';
 import { VoiceSharing } from './lib/voice/share.js';
 import { TTSWorker } from './lib/voice/worker.js';
@@ -44,7 +45,8 @@ const manager = new AgentManager({ dataDir: path.join(ROOT, 'data'), defaultCwd:
 manager.on('event', (evt) => bus.publish(evt));
 manager.restore();
 const templates = new TemplateStore({ dataDir: path.join(ROOT, 'data') });
-const modes = new ModeStore({ dataDir: path.join(ROOT, 'data') });
+const voiceStatus = voiceAvailability({ enabled: config.voice.enabled, ttsDir: path.join(ROOT, 'tts') });
+const modes = new ModeStore({ dataDir: path.join(ROOT, 'data'), voiceAvailable: voiceStatus.available });
 
 const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: config.voice.engine, voice: config.voice.voice });
 const voice = new VoiceService({
@@ -52,12 +54,13 @@ const voice = new VoiceService({
   keep: 50,
   worker: ttsWorker,
   bus,
+  availability: voiceStatus,
 });
 voice.sharing = new VoiceSharing({ voice, worker: ttsWorker });
 // Chaque message oral est rattaché à la conversation qui l'écrit (outil Write vers l'inbox, via /oral).
 voice.agentName = (id) => manager.get(id)?.name || null;
 const attributeVoice = (agent, evt) => {
-  if (evt.type !== 'tool_use' || (evt.name !== 'Write' && evt.name !== 'Edit')) return;
+  if (!voice.available || evt.type !== 'tool_use' || (evt.name !== 'Write' && evt.name !== 'Edit')) return;
   const id = voice.idOfFile(evt.input?.file_path);
   if (id) voice.attribute(id, { agentId: agent.id, agentName: agent.name, sessionId: agent.sessionId });
 };
@@ -67,8 +70,10 @@ manager.on('event', (evt) => {
 });
 // Messages déjà dans l'inbox : leur conversation se retrouve dans l'historique des agents
 // (avant le premier nettoyage, qui garde un nombre de messages par conversation).
-fs.mkdirSync(voice.inboxDir, { recursive: true });
-for (const agent of manager.agents.values()) for (const evt of agent.history) attributeVoice(agent, evt);
+if (voice.available) {
+  fs.mkdirSync(voice.inboxDir, { recursive: true });
+  for (const agent of manager.agents.values()) for (const evt of agent.history) attributeVoice(agent, evt);
+}
 voice.init();
 
 // ---------- HTTP ----------
@@ -99,8 +104,9 @@ app.onError((err, c) => {
 serve({ fetch: app.fetch, port: PORT, hostname: HOST }, () => {
   console.log(`claude-ui → http://${HOST}:${PORT}`);
   console.log(`channels: ${Object.keys(channels).join(', ') || '—'} · mods: ${Object.keys(mods).join(', ') || '—'}`);
-  console.log(`voix : inbox ${voice.inboxDir} · moteur ${voice.worker.engine}`);
-  if (config.voice.enabled) {
+  if (!voice.available) console.log(`voix : ${voiceStatus.label} (${voiceStatus.hint})`);
+  else console.log(`voix : inbox ${voice.inboxDir} · moteur ${voice.worker.engine}`);
+  if (voice.available) {
     try {
       const oral = oralStatus();
       if (oral !== 'à jour') console.warn(`/oral ${oral === 'absent' ? 'non installé' : 'pas à jour'} : lance \`npm run oral install\``);

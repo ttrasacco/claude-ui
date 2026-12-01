@@ -180,6 +180,8 @@ aside h1 { font-size: 15px; margin: 0; }
 #voice-collapse::before { content: "▾"; font-size: 11px; color: var(--muted); transition: transform .15s; }
 #voice.collapsed #voice-collapse::before { transform: rotate(-90deg); }
 #voice.collapsed #voice-messages, #voice.collapsed #voice-error, #voice.collapsed .voice-view { display: none; }
+/* Voix non disponible : seule l'explication reste (dans la liste) */
+#voice.unavailable .voice-controls, #voice.unavailable .voice-view, #voice.unavailable #voice-error { display: none; }
 /* Vue : messages de la conversation affichée, ou tous rangés par conversation */
 .voice-view [data-view="all"] { flex: 0 0 auto; padding: 0 12px; }
 .voice-view { display: flex; margin: 0 6px; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); }
