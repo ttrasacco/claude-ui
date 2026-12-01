@@ -43,8 +43,11 @@ function agentItem(a) {
   const attn = attentionOf(a.id);
   const badge = attn === 'waiting' ? '<span class="attn waiting" title="Attend ta réponse">à toi</span>'
     : attn === 'done' ? '<span class="attn done" title="A terminé pendant que tu étais ailleurs">nouveau</span>' : '';
-  li.innerHTML = `<span class="dot ${a.status}"></span><span class="name"></span>${a.voiceMode ? VOICE_ICON : ''}${badge}<button class="close-agent" type="button">✕</button>`;
+  li.dataset.id = a.id;
+  li.innerHTML = `<span class="dot ${a.status}"></span><span class="label"><span class="name"></span><span class="sub"></span></span>${a.voiceMode ? VOICE_ICON : ''}${badge}<button class="close-agent" type="button">✕</button>`;
   li.querySelector('.name').textContent = a.name;
+  li.title = a.name;
+  renderSub(li, a);
   const close = li.querySelector('.close-agent');
   close.title = `Fermer « ${a.name} »`;
   close.setAttribute('aria-label', close.title);
@@ -65,6 +68,38 @@ const shortPath = (p) => {
   const parts = s.split('/');
   return parts.length > 4 ? `${parts.slice(0, 2).join('/')}/…/${parts.slice(-2).join('/')}` : s;
 };
+
+// ---------- Ligne d'état sous chaque agent ----------
+
+const elapsed = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h} h${String(m % 60).padStart(2, '0')}` : `${Math.floor(h / 24)} j`;
+};
+const ago = (ts) => (Date.now() - ts < 60_000 ? 'à l’instant' : `il y a ${elapsed(Date.now() - ts)}`);
+
+/** « attend ta réponse », « en cours · 2 min », « prêt · il y a 5 min »… */
+function renderSub(li, a) {
+  const sub = li.querySelector('.sub');
+  let text;
+  if (a.status === 'waiting') text = 'attend ta réponse';
+  else if (a.status === 'busy') text = `en cours · ${elapsed(Date.now() - (a.turnStartedAt || Date.now()))}`;
+  else if (a.status === 'error') text = 'erreur';
+  else text = [a.status === 'stopped' ? 'arrêté' : 'prêt', a.lastEventAt && ago(a.lastEventAt)].filter(Boolean).join(' · ');
+  sub.textContent = text;
+  sub.className = `sub ${a.status}`;
+}
+
+// Les durées avancent : on rafraîchit seulement ces lignes, sans reconstruire la liste.
+setInterval(() => {
+  for (const li of document.querySelectorAll('#agents li[data-id]')) {
+    const a = state.agents.find((x) => x.id === li.dataset.id);
+    if (a) renderSub(li, a);
+  }
+}, 15_000);
 
 // Agents en mode voix : petite icône haut-parleur dans la liste.
 const VOICE_ICON = '<svg class="voice-ic" viewBox="0 0 16 16" role="img" aria-label="mode voix"><title>Mode voix</title><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8"/></svg>';
@@ -170,6 +205,8 @@ export function onAgentEvent(evt) {
     return;
   }
   notifyFromEvent(evt);
+  const agent = state.agents.find((a) => a.id === evt.agentId);
+  if (agent && evt.ts) agent.lastEventAt = evt.ts;
   if (evt.agentId === state.current) renderEvent(evt);
 }
 onAttentionChange(() => renderAgents());

@@ -103,6 +103,15 @@ function formatTime(iso) {
 
 export function bindVoice() {
   initShare({ onNote: showNote });
+  // Panneau repliable (gardé dans ce navigateur) : replié, il ne garde que ses commandes.
+  const panel = $('#voice');
+  const setCollapsed = (on) => {
+    panel.classList.toggle('collapsed', on);
+    $('#voice-collapse').setAttribute('aria-expanded', String(!on));
+    try { localStorage.setItem('voice-collapsed', on ? '1' : ''); } catch {}
+  };
+  try { setCollapsed(localStorage.getItem('voice-collapsed') === '1'); } catch {}
+  $('#voice-collapse').onclick = () => setCollapsed(!panel.classList.contains('collapsed'));
   $('#voice-play').onclick = () => run('/voice/play');
   $('#voice-prev').onclick = () => run('/voice/prev');
   $('#voice-stop').onclick = () => run('/voice/stop');

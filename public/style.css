@@ -129,7 +129,12 @@ aside header { display: flex; align-items: center; justify-content: space-betwee
 #agents .attn.done { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 aside h1 { font-size: 15px; margin: 0; }
 #agents { list-style: none; margin: 0; padding: 0 8px; flex: 1; overflow-y: auto; }
-#agents li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--r-sm); cursor: pointer; }
+#agents li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--r-sm); cursor: pointer; }
+#agents .label { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+#agents .sub { font-size: 11.5px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agents .sub.busy { color: var(--busy); }
+#agents .sub.waiting { color: var(--accent); font-weight: 600; }
+#agents .sub.error { color: var(--err); }
 #agents li:hover { background: var(--bg); }
 #agents li.active { background: var(--user); font-weight: 600; }
 #agents li.group {
@@ -138,7 +143,7 @@ aside h1 { font-size: 15px; margin: 0; }
 }
 #agents li.group:first-child { padding-top: 2px; }
 #agents li.group:hover { background: none; }
-#agents .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agents .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #agents .voice-ic { flex: none; width: 13px; height: 13px; fill: var(--accent); color: var(--accent); }
 #agents .close-agent {
   flex: none; border: none; background: none; padding: 2px 6px; font-size: 12px; line-height: 1;
@@ -161,7 +166,11 @@ aside h1 { font-size: 15px; margin: 0; }
   border-top: 1px solid var(--border); padding: 10px 8px 12px;
 }
 #voice header { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
-#voice h2 { font-size: 13px; margin: 0 4px 0 0; }
+#voice h2 { font-size: 13px; margin: 0; }
+#voice-collapse { display: inline-flex; align-items: center; gap: 6px; border: none; background: none; padding: 2px 4px 2px 0; margin-right: 2px; color: inherit; }
+#voice-collapse::before { content: "▾"; font-size: 11px; color: var(--muted); transition: transform .15s; }
+#voice.collapsed #voice-collapse::before { transform: rotate(-90deg); }
+#voice.collapsed #voice-messages, #voice.collapsed #voice-error { display: none; }
 #voice .status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-controls { display: flex; gap: 6px; padding: 0 6px; }
 .voice-controls #voice-play { flex: 1; }
