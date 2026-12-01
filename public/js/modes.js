@@ -8,50 +8,39 @@ import { currentAgent, state } from './state.js';
 // par une commande ou un skill, ou ajoutent une consigne avant. Gérés dans « Gérer les comportements… ».
 
 const MANAGE = '__manage__';
-const select = $('#mode-select');
-let modes = []; // fournis + perso, dans l'ordre du sélecteur
+const button = $('#mode-button');
+const menu = $('#mode-menu');
+const options = $('#mode-options');
+let modes = []; // fournis + perso, dans l'ordre du menu
 let replayFor = null; // agent pour lequel « Écouter la dernière réponse » est proposé
 
 /** Comportement d'un agent (l'ancien réglage voiceMode vaut Voix ; un comportement supprimé redevient Par défaut). */
 export const modeOf = (agent) => modes.find((m) => m.id === (agent?.mode ?? (agent?.voiceMode ? 'voice' : 'text'))) || modes[0];
 
 const shortcut = (m, i) => (m.id === 'text' ? '⌥D' : m.id === 'voice' ? '⌥V' : `⌥${i - 1}`); // perso : ⌥1, ⌥2…
+const keyOf = (m) => shortcut(m, modes.indexOf(m));
+
+/** Description affichée au survol : celle du comportement, sinon ce qu'il fait. */
+const describe = (m) => m.description || (m.command ? `Chaque message passe par /${m.command}.`
+  : m.instruction ? `Consigne ajoutée à chaque message : « ${m.instruction} »` : 'Aucun changement : ton message part tel quel.');
 
 async function loadModes() {
-  try { modes = await api('GET', '/api/modes'); } catch { modes = [{ id: 'text', name: 'Par défaut', builtin: true }, { id: 'voice', name: 'Voix', command: 'oral', builtin: true }]; }
-  fillSelect();
+  try { modes = await api('GET', '/api/modes'); } catch {
+    modes = [{ id: 'text', name: 'Par défaut', builtin: true }, { id: 'voice', name: 'Voix', command: 'oral', builtin: true }];
+  }
   renderMode(currentAgent());
-  window.dispatchEvent(new Event('modes-changed')); // la liste des agents affiche le mode de chacun
-}
-
-const describe = (m) => (m.command ? `Chaque message passe par /${m.command}`
-  : m.instruction ? `Consigne ajoutée à chaque message : ${m.instruction}` : 'Aucun changement : le message part tel quel');
-
-function fillSelect() {
-  select.innerHTML = '';
-  // « Par défaut » d'abord, seul ; les comportements qui modifient chaque message, regroupés dessous.
-  const changing = document.createElement('optgroup');
-  changing.label = 'Modifient chaque message';
-  modes.forEach((m, i) => {
-    // Le raccourci à droite du nom (espace large : les <option> ne se mettent pas en forme)
-    const opt = new Option(`${m.name}\u2003${shortcut(m, i)}`, m.id);
-    opt.title = describe(m);
-    (m.id === 'text' ? select : changing).append(opt);
-  });
-  select.append(changing);
-  const sep = new Option('──────────', '');
-  sep.disabled = true;
-  select.add(sep);
-  select.add(new Option('Gérer les comportements…', MANAGE));
+  window.dispatchEvent(new Event('modes-changed')); // la liste des agents affiche le comportement de chacun
 }
 
 const PLACEHOLDER = 'Message… (Ctrl/⌘+V pour coller une image)';
 
-/** Met l'interface en accord avec le mode de l'agent affiché (appelé à chaque rendu de l'en-tête). */
+/** Met l'interface en accord avec le comportement de l'agent affiché (appelé à chaque rendu de l'en-tête). */
 export function renderMode(agent) {
   if (!modes.length) return;
   const mode = modeOf(agent);
-  select.value = mode.id;
+  $('#mode-current').textContent = mode.name;
+  $('#mode-current-key').textContent = keyOf(mode);
+  button.title = `${mode.name} — ${describe(mode)}`;
   $('#mode-wrap').classList.toggle('active', mode.id !== 'text');
   $('#composer').classList.toggle('moded', mode.id !== 'text');
   $('#input').placeholder = mode.id === 'text' ? PLACEHOLDER
@@ -81,6 +70,84 @@ async function setMode(id) {
   }
 }
 
+// ---------- Menu des comportements (s'ouvre vers le haut, description au survol) ----------
+
+let items = []; // { id, el } dans l'ordre du menu (comportements puis « Gérer… »)
+let active = -1;
+
+function buildMenu() {
+  options.innerHTML = '';
+  items = [];
+  const current = modeOf(currentAgent())?.id;
+  const add = (m, cls = '') => {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'option');
+    li.id = `mode-option-${m ? m.id : 'manage'}`;
+    li.className = cls;
+    if (m) {
+      li.setAttribute('aria-selected', String(m.id === current));
+      li.innerHTML = '<span class="check" aria-hidden="true"></span><span class="m-name"></span><kbd></kbd>';
+      li.querySelector('.m-name').textContent = m.name;
+      li.querySelector('kbd').textContent = keyOf(m);
+    } else {
+      li.textContent = 'Gérer les comportements…';
+    }
+    const index = items.length;
+    li.onmousemove = () => { if (active !== index) setActive(index); };
+    li.onmousedown = (e) => e.preventDefault(); // garde le focus sur le bouton
+    li.onclick = () => choose(index);
+    items.push({ id: m ? m.id : MANAGE, mode: m, el: li });
+    options.append(li);
+  };
+  const group = (label) => {
+    const li = document.createElement('li');
+    li.className = 'm-group';
+    li.setAttribute('role', 'presentation');
+    li.textContent = label;
+    options.append(li);
+  };
+  add(modes[0]); // Par défaut, seul
+  group('Modifient chaque message');
+  for (const m of modes.slice(1)) add(m);
+  const sep = document.createElement('li');
+  sep.className = 'm-sep';
+  sep.setAttribute('role', 'separator');
+  options.append(sep);
+  add(null, 'm-manage');
+}
+
+function setActive(i) {
+  active = i;
+  items.forEach((it, j) => it.el.classList.toggle('active', j === i));
+  const it = items[i];
+  if (!it) return;
+  button.setAttribute('aria-activedescendant', it.el.id);
+  it.el.scrollIntoView({ block: 'nearest' });
+  $('#mode-description').textContent = it.mode ? describe(it.mode) : 'Créer, modifier ou supprimer tes comportements perso.';
+}
+
+function openMenu() {
+  buildMenu();
+  menu.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  setActive(Math.max(0, items.findIndex((it) => it.mode && it.mode.id === modeOf(currentAgent())?.id)));
+}
+
+function closeMenu() {
+  menu.hidden = true;
+  button.setAttribute('aria-expanded', 'false');
+  button.removeAttribute('aria-activedescendant');
+}
+
+function choose(i) {
+  const it = items[i];
+  closeMenu();
+  if (!it) return;
+  if (it.id === MANAGE) return openManager();
+  setMode(it.id);
+  $('#input').focus();
+}
+
 // ---------- Fenêtre « Gérer les comportements » ----------
 
 const dialog = $('#modes-dialog');
@@ -96,6 +163,7 @@ function renderList() {
     li.querySelector('.m-key').textContent = shortcut(m, i);
     li.querySelector('b').textContent = m.name;
     li.querySelector('small').textContent = m.command ? `/${m.command} <ton message>` : m.instruction ? `Consigne : ${m.instruction}` : 'Aucun changement : le message part tel quel';
+    li.title = describe(m);
     if (!m.builtin) {
       const edit = document.createElement('button');
       edit.type = 'button';
@@ -144,6 +212,7 @@ function startEdit(m) {
   form.elements.name.value = m.name;
   form.elements.command.value = m.command || '';
   form.elements.instruction.value = m.instruction || '';
+  form.elements.description.value = m.description || '';
   setKind(m.command ? 'command' : 'instruction');
   $('#mode-form-title').textContent = `Modifier « ${m.name} »`;
   $('#mode-save').textContent = 'Enregistrer';
@@ -169,15 +238,20 @@ async function openManager() {
 
 export function bindModes() {
   loadModes();
-  select.onchange = () => {
-    if (select.value === MANAGE) {
-      renderMode(currentAgent()); // le sélecteur revient sur le mode actuel
-      openManager();
+  button.onclick = () => (menu.hidden ? openMenu() : closeMenu());
+  button.addEventListener('keydown', (e) => {
+    const n = items.length;
+    if (menu.hidden) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); openMenu(); }
       return;
     }
-    setMode(select.value);
-    $('#input').focus();
-  };
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % n); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((active - 1 + n) % n); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); } // n'interrompt pas l'agent
+    else if (e.key === 'Tab') closeMenu();
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#mode-wrap')) closeMenu(); });
   $('#oral-replay').onclick = async () => {
     replayFor = null;
     renderMode(currentAgent());
@@ -207,6 +281,7 @@ export function bindModes() {
     const kind = form.elements.kind.value;
     const payload = {
       name: form.elements.name.value,
+      description: form.elements.description.value,
       ...(kind === 'command' ? { command: form.elements.command.value } : { instruction: form.elements.instruction.value }),
     };
     try {

@@ -89,10 +89,15 @@
       <!-- Barre au-dessus de la saisie : navigation entre tes messages, puis « Travaille… » -->
       <div id="chat-bar">
         <!-- Comportement de la conversation : appliqué à chaque message que tu tapes (voir modes.js) -->
-        <label id="mode-wrap" title="Comportement : « Par défaut » ne change rien ; les autres modifient chaque message que tu tapes">
-          <span class="mode-label">Comportement</span>
-          <select id="mode-select" aria-label="Comportement de la conversation"></select>
-        </label>
+        <div id="mode-wrap" class="menu-wrap">
+          <button type="button" id="mode-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu">
+            <span class="mode-label">Comportement</span><span id="mode-current"></span><kbd id="mode-current-key"></kbd><span class="chevron" aria-hidden="true">▴</span>
+          </button>
+          <div id="mode-menu" class="menu" hidden>
+            <ul id="mode-options" role="listbox" aria-label="Comportement de la conversation"></ul>
+            <p id="mode-description" aria-live="polite"></p>
+          </div>
+        </div>
         <nav id="prompt-nav" class="menu-wrap" aria-label="Navigation entre tes messages" hidden>
           <div class="segmented-nav">
             <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">↑</button>
@@ -135,6 +140,9 @@
       <form id="mode-form" class="mode-form">
         <h3 id="mode-form-title">Nouveau comportement</h3>
         <label>Nom <input name="name" required autocomplete="off" placeholder="Concis, Revue ADR, Explique-moi…"></label>
+        <label>Description <small>(facultative, affichée au survol dans le menu)</small>
+          <input name="description" autocomplete="off" maxlength="400" placeholder="Réponses courtes, sans liste : pour aller vite.">
+        </label>
         <div class="segmented mode-kind" role="radiogroup" aria-label="Comportement">
           <label><input type="radio" name="kind" value="command" checked> Commande ou skill</label>
           <label><input type="radio" name="kind" value="instruction"> Consigne</label>

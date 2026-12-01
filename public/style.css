@@ -616,14 +616,38 @@ pre.error { color: var(--err); }
   border-color: color-mix(in srgb, var(--accent) 55%, var(--assistant-border));
   background: color-mix(in srgb, var(--accent) 6%, var(--assistant));
 }
-/* Sélecteur de mode, à gauche de la navigation */
-#mode-wrap { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel); overflow: hidden; }
-#mode-wrap .mode-label { padding: 0 8px; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); height: 100%; display: inline-flex; align-items: center; }
-#mode-select { width: auto; height: 100%; border: none; border-radius: 0; background: transparent; padding: 0 6px; font-size: 12.5px; color: var(--text); cursor: pointer; }
-#mode-select:focus-visible { box-shadow: none; outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -2px; }
-#mode-wrap.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+/* Comportement de la conversation : bouton à gauche de la navigation, menu vers le haut */
+#mode-button {
+  display: inline-flex; align-items: center; height: 28px; padding: 0; gap: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel); color: var(--text); font-size: 12.5px;
+}
+#mode-button .mode-label { padding: 0 8px; height: 100%; display: inline-flex; align-items: center; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); }
+#mode-current { padding: 0 6px 0 9px; }
+#mode-button kbd, #mode-options kbd { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+#mode-button .chevron { padding: 0 8px 0 6px; font-size: 10px; color: var(--muted); }
+#mode-button:hover { border-color: var(--muted); }
+#mode-wrap.active #mode-button { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 #mode-wrap.active .mode-label { color: #fff; background: var(--accent); border-right-color: var(--accent); }
-#mode-wrap.active #mode-select { color: var(--accent); font-weight: 600; }
+#mode-wrap.active #mode-current { color: var(--accent); font-weight: 600; }
+#mode-menu { left: 0; right: auto; top: auto; bottom: calc(100% + 6px); width: min(360px, 86vw); padding: 6px; gap: 0; }
+#mode-options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; max-height: 50vh; overflow-y: auto; }
+#mode-options li[role="option"] {
+  flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13.5px;
+}
+#mode-options li.active { background: var(--bg); }
+#mode-options .check { width: 14px; flex: none; color: var(--accent); font-weight: 700; }
+#mode-options li[aria-selected="true"] .check::before { content: "✓"; }
+#mode-options li[aria-selected="true"] .m-name { font-weight: 600; }
+#mode-options .m-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mode-options .m-group { flex-shrink: 0; padding: 8px 10px 3px 32px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+#mode-options .m-sep { flex-shrink: 0; height: 1px; background: var(--border); margin: 5px 4px; }
+#mode-options .m-manage { padding-left: 32px; color: var(--muted); }
+#mode-options .m-manage.active { color: var(--text); }
+/* Description du comportement survolé (ou choisi au clavier) */
+#mode-description {
+  margin: 6px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border);
+  font-size: 12.5px; line-height: 1.45; color: var(--muted); min-height: 2.9em;
+}
 #oral-replay {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
   font-size: 12.5px; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
@@ -637,7 +661,7 @@ pre.error { color: var(--err); }
   background: no-repeat left center / 11px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c96442' d='M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z'/%3E%3Cpath fill='none' stroke='%23c96442' stroke-width='1.6' stroke-linecap='round' d='M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4'/%3E%3C/svg%3E");
 }
 .msg.user.replay { color: var(--muted); font-style: italic; }
-@media (max-width: 700px) { #mode-wrap .mode-label { display: none; } }
+@media (max-width: 700px) { #mode-button .mode-label { display: none; } }
 /* Tes messages envoyés dans un mode perso */
 .msg.user[data-mode]::before { content: "comportement : " attr(data-mode); display: block; font-size: 11px; color: var(--accent); margin-bottom: 2px; }
 /* Mode perso d'un agent, dans la liste */
