@@ -46,12 +46,18 @@ export function renderEvent(evt) {
       break;
     case 'tool_use': {
       el = document.createElement('details');
-      el.className = 'tool';
+      el.className = 'tool pending';
+      el.dataset.name = evt.name;
       el.innerHTML = `<summary><b></b> <code></code></summary><pre class="input"></pre>`;
-      el.querySelector('b').textContent = evt.name;
+      el.querySelector('b').textContent = toolName(evt.name);
       el.querySelector('code').textContent = summarize(evt.input);
       el.querySelector('.input').textContent = JSON.stringify(evt.input, null, 2);
       toolBlocks.set(evt.id, el);
+      // Outils à la suite : regroupés sur une ligne repliée, pour que le fil montre surtout la conversation.
+      if (addToToolGroup(log, el)) {
+        if (stick) log.scrollTop = log.scrollHeight;
+        return;
+      }
       break;
     }
     case 'tool_result': {
@@ -59,7 +65,14 @@ export function renderEvent(evt) {
       const pre = document.createElement('pre');
       pre.className = `output ${evt.isError ? 'error' : ''}`;
       pre.textContent = evt.content.length > 5000 ? evt.content.slice(0, 5000) + '\n…' : evt.content;
-      if (tool) { tool.append(pre); if (evt.isError) tool.classList.add('error'); return; }
+      if (tool) {
+        tool.append(pre);
+        tool.classList.remove('pending');
+        if (evt.isError) tool.classList.add('error');
+        const group = tool.closest('.tool-group');
+        if (group) updateToolGroup(group);
+        return;
+      }
       el = pre;
       break;
     }
@@ -70,6 +83,12 @@ export function renderEvent(evt) {
       markAskDone(evt);
       return;
     case 'result':
+      // Fin de tour : un outil resté sans résultat (interrompu) n'est plus « en cours ».
+      for (const t of log.querySelectorAll('.tool.pending')) {
+        t.classList.remove('pending');
+        const group = t.closest('.tool-group');
+        if (group) updateToolGroup(group);
+      }
       el = document.createElement('div');
       el.className = `result ${evt.isError ? 'error' : ''}`;
       el.textContent = [
@@ -95,6 +114,53 @@ function costLabels(evt) {
   const usd = (v) => `$${v < 0.01 ? v.toFixed(4) : v.toFixed(2)}`;
   if (typeof evt.sessionCostUsd === 'number') return [usd(evt.costUsd || 0), `session : ${usd(evt.sessionCostUsd)}`];
   return evt.costUsd ? [`session : ${usd(evt.costUsd)}`] : [];
+}
+
+// ---------- Groupes d'outils ----------
+// Une rafale d'outils (au moins deux à la suite) tient sur une ligne :
+//   ▸ 7 actions · Bash ×4 · Read ×2 · Edit                 ✓   (ou « en cours : … », ou « ✕ 1 échec »)
+// Un clic la déplie et montre chaque outil, lui-même dépliable comme avant.
+
+/** mcp__gitlab__save_note → gitlab · save_note */
+const toolName = (name) => name.replace(/^mcp__([^_]+(?:_[^_]+)*?)__/, '$1 · ');
+
+function addToToolGroup(log, tool) {
+  const last = log.lastElementChild;
+  if (last?.classList.contains('tool-group')) {
+    last.querySelector('.tool-items').append(tool);
+    updateToolGroup(last);
+    return true;
+  }
+  if (last?.classList.contains('tool') && last.tagName === 'DETAILS') {
+    const group = document.createElement('details');
+    group.className = 'tool-group';
+    group.innerHTML = '<summary><span class="count"></span><span class="kinds"></span><span class="state"></span></summary><div class="tool-items"></div>';
+    last.replaceWith(group);
+    group.querySelector('.tool-items').append(last, tool);
+    updateToolGroup(group);
+    return true;
+  }
+  return false;
+}
+
+function updateToolGroup(group) {
+  const tools = [...group.querySelectorAll(':scope > .tool-items > .tool')];
+  const counts = new Map();
+  for (const t of tools) counts.set(t.dataset.name, (counts.get(t.dataset.name) || 0) + 1);
+  group.querySelector('.count').textContent = `${tools.length} actions`;
+  group.querySelector('.kinds').textContent = [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, n]) => `${toolName(name)}${n > 1 ? ` ×${n}` : ''}`)
+    .join(' · ');
+  const pending = tools.filter((t) => t.classList.contains('pending'));
+  const errors = tools.filter((t) => t.classList.contains('error')).length;
+  const state = group.querySelector('.state');
+  const running = pending.at(-1);
+  group.classList.toggle('running', !!running);
+  group.classList.toggle('error', errors > 0);
+  state.textContent = running
+    ? `en cours : ${running.querySelector('b').textContent} ${running.querySelector('code').textContent.split('\n')[0]}`.trim()
+    : errors ? `✕ ${errors} échec${errors > 1 ? 's' : ''}` : '✓';
 }
 
 export function clearLog() {
