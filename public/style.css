@@ -117,6 +117,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 aside { border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 aside header { display: flex; align-items: center; justify-content: space-between; padding: 14px; }
+.side-actions { display: flex; align-items: center; gap: 6px; }
+#notify-toggle { height: 30px; width: 30px; padding: 0; display: grid; place-items: center; }
+#notify-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+#notify-toggle[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+#notify-toggle[aria-pressed="true"] svg { fill: color-mix(in srgb, var(--accent) 25%, transparent); }
+#notify-toggle.denied { opacity: .5; }
+/* Agent à voir : attend ta réponse (plein) ou a terminé pendant que tu étais ailleurs (discret) */
+#agents .attn { flex: none; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 999px; }
+#agents .attn.waiting { color: #fff; background: var(--accent); }
+#agents .attn.done { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 aside h1 { font-size: 15px; margin: 0; }
 #agents { list-style: none; margin: 0; padding: 0 8px; flex: 1; overflow-y: auto; }
 #agents li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--r-sm); cursor: pointer; }

@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { clearLog, renderEvent } from './chat.js';
 import { $, isTouch } from './dom.js';
 import { renderVoiceMode } from './voicemode.js';
+import { attentionOf, markSeen, notifyFromEvent, onAttentionChange } from './notify.js';
 import { clearPendingImages, hasPendingImages, pendingImages } from './paste.js';
 import { currentAgent, state } from './state.js';
 
@@ -38,7 +39,11 @@ export function renderAgents() {
 function agentItem(a) {
   const li = document.createElement('li');
   li.className = a.id === state.current ? 'active' : '';
-  li.innerHTML = `<span class="dot ${a.status}"></span><span class="name"></span>${a.voiceMode ? VOICE_ICON : ''}<button class="close-agent" type="button">✕</button>`;
+  // Signalement : attend ta réponse, ou a terminé pendant que tu étais ailleurs (voir notify.js).
+  const attn = attentionOf(a.id);
+  const badge = attn === 'waiting' ? '<span class="attn waiting" title="Attend ta réponse">à toi</span>'
+    : attn === 'done' ? '<span class="attn done" title="A terminé pendant que tu étais ailleurs">nouveau</span>' : '';
+  li.innerHTML = `<span class="dot ${a.status}"></span><span class="name"></span>${a.voiceMode ? VOICE_ICON : ''}${badge}<button class="close-agent" type="button">✕</button>`;
   li.querySelector('.name').textContent = a.name;
   const close = li.querySelector('.close-agent');
   close.title = `Fermer « ${a.name} »`;
@@ -140,6 +145,7 @@ function renderThinking(agent) {
 
 export async function selectAgent(id, { focus = true } = {}) {
   state.current = id;
+  markSeen(id);
   $('#empty').hidden = true;
   $('#chat').hidden = false;
   document.body.classList.add('show-chat');
@@ -163,8 +169,10 @@ export function onAgentEvent(evt) {
     }
     return;
   }
+  notifyFromEvent(evt);
   if (evt.agentId === state.current) renderEvent(evt);
 }
+onAttentionChange(() => renderAgents());
 
 // ---------- Actions ----------
 

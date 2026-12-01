@@ -4,6 +4,7 @@ import { bindDialog, fillPluginMenus } from './dialog.js';
 import { bindPaste } from './paste.js';
 import { bindPromptNav } from './nav.js';
 import { bindVoiceMode } from './voicemode.js';
+import { bindNotifications, setOpenAgent } from './notify.js';
 import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
 import { bindTemplates } from './templates.js';
@@ -37,6 +38,8 @@ bindVoice();
 bindPaste();
 bindPromptNav();
 bindVoiceMode();
+bindNotifications();
+setOpenAgent((id) => { if (state.agents.some((a) => a.id === id)) selectAgent(id); });
 
 async function init() {
   state.plugins = await api('GET', '/api/plugins');
@@ -45,8 +48,10 @@ async function init() {
   connectEvents();
   refreshVoice();
   await refreshAgents();
-  // Sur desktop on ouvre directement le premier agent ; sur mobile on reste sur la liste.
-  if (state.agents[0] && !isNarrow()) selectAgent(state.agents[0].id);
+  // Lien d'une notification (?agent=…) : on ouvre cet agent. Sinon, sur desktop, le premier ; sur mobile, la liste.
+  const wanted = new URLSearchParams(location.search).get('agent');
+  if (wanted && state.agents.some((a) => a.id === wanted)) selectAgent(wanted);
+  else if (state.agents[0] && !isNarrow()) selectAgent(state.agents[0].id);
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
