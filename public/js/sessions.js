@@ -99,10 +99,35 @@ async function load() {
   render();
 }
 
+// Recherche insensible à la casse et aux accents ; occurrences surlignées.
+const fold = (v) => v.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+function highlighted(text, query) {
+  const frag = document.createDocumentFragment();
+  if (!query) { frag.append(text); return frag; }
+  const q = query.toLowerCase();
+  const lower = text.toLowerCase();
+  let from = 0;
+  for (let at = lower.indexOf(q); at >= 0; at = lower.indexOf(q, from)) {
+    const mark = document.createElement('mark');
+    mark.textContent = text.slice(at, at + q.length);
+    frag.append(text.slice(from, at), mark);
+    from = at + q.length;
+  }
+  frag.append(text.slice(from));
+  return frag;
+}
+
+/**
+ * Une carte par session : son nom (donné par /rename ou par claude-ui) en titre, puis le texte habituel :
+ * premier message, dernier message, et origine · branche · modèle · permissions · taille · id.
+ * Sans nom, le premier message sert de titre.
+ */
 function render() {
-  const q = $('#session-filter').value.trim().toLowerCase();
+  const query = $('#session-filter').value.trim();
+  const q = fold(query);
   const list = q
-    ? sessions.filter((s) => [s.title, s.lastPrompt, s.gitBranch, s.id].some((v) => v?.toLowerCase().includes(q)))
+    ? sessions.filter((s) => [s.name, s.firstPrompt, s.title, s.lastPrompt, s.gitBranch, s.id, s.usedBy].some((v) => v && fold(v).includes(q)))
     : sessions;
   $('#session-count').textContent = sessions.length ? `${list.length}/${sessions.length}` : '';
   const ul = $('#session-list');
@@ -111,28 +136,50 @@ function render() {
     ul.innerHTML = `<li class="session-empty">Aucune session Claude Code dans ce dossier.</li>`;
     return;
   }
+  if (!list.length) {
+    ul.innerHTML = `<li class="session-empty">Aucune session ne correspond.</li>`;
+    return;
+  }
   for (const s of list) {
     const li = document.createElement('li');
     li.setAttribute('role', 'option');
     li.tabIndex = 0;
     li.dataset.id = s.id;
     li.setAttribute('aria-selected', String(s.id === selected));
-    li.innerHTML = `<div class="session-title"></div><div class="session-meta"></div><div class="session-last"></div>`;
-    li.querySelector('.session-title').textContent = s.title;
-    li.querySelector('.session-meta').textContent = [
-      relative(s.updatedAt),
+    li.innerHTML = '<div class="s-head"><span class="s-name"></span><span class="s-used" hidden></span><time></time></div>'
+      + '<div class="s-first"></div><div class="s-last"></div><div class="s-meta"></div>';
+    const name = li.querySelector('.s-name');
+    const first = li.querySelector('.s-first');
+    if (s.name) {
+      name.append(highlighted(s.name, query));
+      if (s.firstPrompt) first.append(highlighted(s.firstPrompt, query));
+    } else {
+      name.classList.add('unnamed');
+      name.append(highlighted(s.firstPrompt || s.title, query));
+    }
+    first.hidden = !first.textContent;
+    const time = li.querySelector('time');
+    time.dateTime = s.updatedAt;
+    time.textContent = relative(s.updatedAt);
+    time.title = new Date(s.updatedAt).toLocaleString('fr-FR');
+    const last = li.querySelector('.s-last');
+    if (s.lastPrompt) last.append('Dernier message : ', highlighted(s.lastPrompt, query));
+    else last.hidden = true;
+    li.querySelector('.s-meta').append(highlighted([
       s.origin,
       s.gitBranch && `⎇ ${s.gitBranch}`,
       s.model && s.model.replace(/^claude-/, ''),
       s.permissionMode,
-      `${s.sizeKb >= 1024 ? `${(s.sizeKb / 1024).toFixed(1)} Mo` : `${s.sizeKb} ko`}`,
+      `${s.sizeKb >= 1024 ? `${(s.sizeKb / 1024).toFixed(1).replace('.', ',')} Mo` : `${s.sizeKb} ko`}`,
       s.id.slice(0, 8),
-    ].filter(Boolean).join(' · ');
-    if (s.lastPrompt) li.querySelector('.session-last').textContent = `Dernier message : ${s.lastPrompt}`;
+    ].filter(Boolean).join(' · '), query));
     if (s.usedBy) {
       li.classList.add('used');
+      li.setAttribute('aria-disabled', 'true');
+      const used = li.querySelector('.s-used');
+      used.hidden = false;
+      used.textContent = `utilisée par ${s.usedBy}`;
       li.title = `Déjà reprise par l'agent « ${s.usedBy} » : deux agents sur la même session se mélangeraient.`;
-      li.querySelector('.session-meta').textContent += ` · utilisée par ${s.usedBy}`;
     } else {
       const pick = () => {
         selected = s.id;
@@ -141,8 +188,13 @@ function render() {
         for (const o of ul.children) o.setAttribute('aria-selected', String(o.dataset.id === selected));
       };
       li.onclick = pick;
-      li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
     }
+    // Clavier : ↑ ↓ d'une session à l'autre, Entrée ou Espace pour choisir.
+    li.onkeydown = (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); li.nextElementSibling?.focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); (li.previousElementSibling || $('#session-filter')).focus(); }
+      else if ((e.key === 'Enter' || e.key === ' ') && li.onclick) { e.preventDefault(); li.onclick(); }
+    };
     ul.append(li);
   }
 }
@@ -173,6 +225,10 @@ export function bindSessionPicker() {
     else loadedFor = null;
   });
   $('#session-filter').oninput = render;
+  // ↓ depuis le filtre : première session de la liste.
+  $('#session-filter').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); $('#session-list li[role="option"]')?.focus(); }
+  });
   for (const field of INHERITED) {
     form.elements[field].addEventListener('change', () => {
       explicit.add(field); // choix de l'utilisateur : une session ne le remplacera plus
