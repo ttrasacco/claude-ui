@@ -89,6 +89,7 @@ function buildMenu() {
       li.innerHTML = '<span class="check" aria-hidden="true"></span><span class="m-name"></span><kbd></kbd>';
       li.querySelector('.m-name').textContent = m.name;
       li.querySelector('kbd').textContent = keyOf(m);
+      li.title = describe(m); // texte complet, si la description du bas est tronquée
     } else {
       li.textContent = 'Gérer les comportements…';
     }

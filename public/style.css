@@ -644,9 +644,13 @@ pre.error { color: var(--err); }
 #mode-options .m-manage { padding-left: 32px; color: var(--muted); }
 #mode-options .m-manage.active { color: var(--text); }
 /* Description du comportement survolé (ou choisi au clavier) */
+/* Hauteur fixe de 2 lignes, quel que soit le texte : le menu ne change pas de taille au survol ;
+   au-delà, points de suspension (le texte complet reste dans la bulle d'aide du bouton). */
 #mode-description {
-  margin: 6px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border);
-  font-size: 12.5px; line-height: 1.45; color: var(--muted); min-height: 2.9em;
+  flex: none; box-sizing: content-box; margin: 6px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--border);
+  font-size: 12.5px; line-height: 1.45; color: var(--muted);
+  height: 2.9em; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 #oral-replay {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
