@@ -103,11 +103,17 @@ export function renderEvent(evt) {
       }
       el = document.createElement('div');
       el.className = `result ${evt.isError ? 'error' : ''}`;
-      el.textContent = [
-        evt.isError ? 'erreur' : 'terminé',
-        evt.durationMs && `${(evt.durationMs / 1000).toFixed(1)}s`,
-        ...costLabels(evt),
-      ].filter(Boolean).join(' · ');
+      {
+        const costs = costLabels(evt);
+        el.textContent = [
+          evt.isError ? 'erreur' : 'terminé',
+          evt.durationMs && `${(evt.durationMs / 1000).toFixed(1)}s`,
+          ...costs,
+        ].filter(Boolean).join(' · ') + (costs.length ? ' (estimation en pay-as-you-go)' : '');
+        // Calculé par claude au tarif de l'API : facturé tel quel avec une clé API, pas avec un abonnement.
+        if (costs.length) el.title = 'Coût estimé par Claude Code au tarif de l’API, pour ce tour et pour toute la session. '
+          + 'C’est ce que tu paierais en pay-as-you-go (clé API) ; avec un abonnement Claude, tu n’es pas facturé au token.';
+      }
       break;
     case 'log':
       el = document.createElement('div');
