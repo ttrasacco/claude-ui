@@ -1,5 +1,6 @@
 import { markAskDone, renderAsk } from './asks.js';
 import { $ } from './dom.js';
+import { attachEdit } from './edit.js';
 import { renderTurnChanges, resetTurn, trackToolResult, trackToolUse } from './changes.js';
 import { copyButton, fillMarkdown } from './markdown.js';
 
@@ -20,6 +21,8 @@ export function renderEvent(evt) {
       if (evt.voice) el.classList.add('voice'); // envoyé en mode voix : réponse à l'oral
       if (evt.replay) el.classList.add('replay');
       if (evt.ts) el.dataset.ts = evt.ts; // heure affichée dans le sommaire des messages
+      // Modifiable si on connaît le point de reprise de l'agent juste avant ce message.
+      if (evt.resumeAt && evt.channel === 'web' && !evt.replay && evt.text) attachEdit(el, evt);
       if (evt.images?.length) {
         const row = document.createElement('div');
         row.className = 'msg-images';

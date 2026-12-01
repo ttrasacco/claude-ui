@@ -78,6 +78,15 @@ export function agentRoutes({ manager, channels, mods }) {
       }
       return c.json({ commands: agent.commands || [] });
     })
+    // Modifier un de tes messages et le renvoyer (voir Agent.rewind).
+    .post('/agents/:id/rewind', async (c) => {
+      const agent = agentOr404(c);
+      const { ts, text } = await body(c);
+      if (!String(text ?? '').trim()) throw new HTTPException(400, { message: 'message vide' });
+      try { agent.rewind(Number(ts), String(text)); }
+      catch (err) { throw new HTTPException(409, { message: err.message }); }
+      return c.json({ ok: true });
+    })
     // Version orale de la dernière réponse (bouton « Écouter la dernière réponse »).
     .post('/agents/:id/oral-replay', (c) => {
       agentOr404(c).send('', 'web', [], { replay: true });

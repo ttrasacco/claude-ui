@@ -193,6 +193,11 @@ export async function selectAgent(id, { focus = true } = {}) {
 
 /** Événement temps réel d'un agent. */
 export function onAgentEvent(evt) {
+  // Un message a été modifié et renvoyé : le fil a changé côté serveur, on le recharge.
+  if (evt.type === 'rewound') {
+    if (evt.agentId === state.current) selectAgent(evt.agentId, { focus: false });
+    return;
+  }
   if (evt.type === 'status') {
     const agent = state.agents.find((a) => a.id === evt.agentId);
     if (agent) {
