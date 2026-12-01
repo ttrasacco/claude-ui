@@ -88,6 +88,11 @@
       </div>
       <!-- Barre au-dessus de la saisie : navigation entre tes messages, puis « Travaille… » -->
       <div id="chat-bar">
+        <!-- Mode de la conversation : appliqué à chaque message que tu tapes (voir modes.js) -->
+        <label id="mode-wrap" title="Mode de la conversation : appliqué à chaque message que tu tapes">
+          <span class="mode-label">Mode</span>
+          <select id="mode-select" aria-label="Mode de la conversation"></select>
+        </label>
         <nav id="prompt-nav" class="menu-wrap" aria-label="Navigation entre tes messages" hidden>
           <div class="segmented-nav">
             <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">↑</button>
@@ -108,9 +113,6 @@
       <form id="composer">
         <div id="cmd-palette" class="cmd-palette" hidden></div>
         <div id="attachments" hidden></div>
-        <button type="button" id="voice-toggle" aria-pressed="false" title="Mode voix : les réponses te sont lues à voix haute (⌥V)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4"/></svg><span class="label">Voix</span>
-        </button>
         <textarea id="input" rows="1" placeholder="Message… (Ctrl/⌘+V pour coller une image)"></textarea>
         <button class="primary">Envoyer</button>
       </form>
@@ -122,6 +124,37 @@
       <h2>Nouvel agent</h2>
       <ul id="template-list" class="template-list"></ul>
       <footer><button type="button" id="new-agent-cancel">Annuler</button></footer>
+    </div>
+  </dialog>
+
+  <dialog id="modes-dialog">
+    <div class="dialog-body">
+      <h2>Modes de conversation</h2>
+      <p class="meta">Un mode s'applique à chaque message que tu tapes : il le fait passer par une commande ou un skill, ou ajoute une consigne avant. Ta bulle garde ton texte tel quel.</p>
+      <ul id="modes-list" class="modes-list"></ul>
+      <form id="mode-form" class="mode-form">
+        <h3 id="mode-form-title">Nouveau mode</h3>
+        <label>Nom <input name="name" required autocomplete="off" placeholder="Concis, Revue ADR, Explique-moi…"></label>
+        <div class="segmented mode-kind" role="radiogroup" aria-label="Comportement">
+          <label><input type="radio" name="kind" value="command" checked> Commande ou skill</label>
+          <label><input type="radio" name="kind" value="instruction"> Consigne</label>
+        </div>
+        <label class="kind-command">Commande ou skill
+          <input name="command" list="mode-commands" autocomplete="off" placeholder="oral, resume-adr…">
+          <small>Chaque message part sous la forme « /commande ton message ».</small>
+        </label>
+        <datalist id="mode-commands"></datalist>
+        <label class="kind-instruction" hidden>Consigne
+          <textarea name="instruction" rows="3" placeholder="Réponds en 3 phrases maximum, sans liste."></textarea>
+          <small>Ajoutée avant chaque message, sans apparaître dans ta bulle.</small>
+        </label>
+        <p id="mode-error" class="error"></p>
+        <footer>
+          <button type="button" id="mode-cancel-edit" hidden>Annuler la modification</button>
+          <button type="button" id="modes-close">Fermer</button>
+          <button class="primary" id="mode-save">Ajouter</button>
+        </footer>
+      </form>
     </div>
   </dialog>
 

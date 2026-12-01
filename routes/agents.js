@@ -28,7 +28,7 @@ const checkImages = (images) => {
 const run = promisify(execFile);
 
 /** Routes /api : agents, plugins, valeurs par défaut. */
-export function agentRoutes({ manager, channels, mods }) {
+export function agentRoutes({ manager, channels, mods, modes }) {
   const agentOr404 = (c) => {
     const agent = manager.get(c.req.param('id'));
     if (!agent) throw new HTTPException(404, { message: 'agent inconnu' });
@@ -60,8 +60,8 @@ export function agentRoutes({ manager, channels, mods }) {
       const { text = '', images } = await body(c);
       const imgs = checkImages(images);
       if (!String(text).trim() && !imgs.length) throw new HTTPException(400, { message: 'message vide' });
-      // Mode voix de la conversation (réglage de l'agent) : s'applique à ce que tu tapes dans l'appli.
-      agent.send(String(text), 'web', imgs, { voice: !!agent.config.voiceMode });
+      // Mode de la conversation (réglage de l'agent, voir lib/modes.js) : s'applique à ce que tu tapes dans l'appli.
+      agent.send(String(text), 'web', imgs, { mode: modes.forAgent(agent.config) });
       return c.json({ ok: true });
     })
     // Commandes et skills de l'agent (palette « / ») : envoyés par claude à son démarrage.
@@ -83,7 +83,7 @@ export function agentRoutes({ manager, channels, mods }) {
       const agent = agentOr404(c);
       const { ts, text } = await body(c);
       if (!String(text ?? '').trim()) throw new HTTPException(400, { message: 'message vide' });
-      try { agent.rewind(Number(ts), String(text)); }
+      try { agent.rewind(Number(ts), String(text), modes.forAgent(agent.config)); }
       catch (err) { throw new HTTPException(409, { message: err.message }); }
       return c.json({ ok: true });
     })

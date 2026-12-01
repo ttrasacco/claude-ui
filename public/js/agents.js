@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { clearLog, renderEvent } from './chat.js';
 import { $, isTouch } from './dom.js';
-import { renderVoiceMode } from './voicemode.js';
+import { modeOf, renderMode } from './modes.js';
 import { attentionOf, markSeen, notifyFromEvent, onAttentionChange } from './notify.js';
 import { clearPendingImages, hasPendingImages, pendingImages } from './paste.js';
 import { currentAgent, state } from './state.js';
@@ -50,7 +50,7 @@ function agentItem(a) {
   const badge = attn === 'waiting' ? '<span class="attn waiting" title="Attend ta réponse">à toi</span>'
     : attn === 'done' ? '<span class="attn done" title="A terminé pendant que tu étais ailleurs">nouveau</span>' : '';
   li.dataset.id = a.id;
-  li.innerHTML = `<span class="dot ${a.status}"></span><span class="label"><span class="name"></span><span class="sub"></span></span>${a.voiceMode ? VOICE_ICON : ''}${badge}<button class="rename-agent" type="button">✎</button><button class="close-agent" type="button">✕</button>`;
+  li.innerHTML = `<span class="dot ${a.status}"></span><span class="label"><span class="name"></span><span class="sub"></span></span>${modeBadge(a)}${badge}<button class="rename-agent" type="button">✎</button><button class="close-agent" type="button">✕</button>`;
   li.querySelector('.name').textContent = a.name;
   li.title = a.name;
   renderSub(li, a);
@@ -149,11 +149,23 @@ setInterval(() => {
   }
 }, 15_000);
 
+// Mode de l'agent dans la liste : haut-parleur pour Voix, nom du mode pour un mode perso.
+function modeBadge(a) {
+  const mode = modeOf(a);
+  if (!mode || mode.id === 'text') return '';
+  if (mode.id === 'voice') return VOICE_ICON;
+  const tag = document.createElement('span');
+  tag.className = 'mode-tag';
+  tag.title = `Mode : ${mode.name}`;
+  tag.textContent = mode.name;
+  return tag.outerHTML;
+}
+
 // Agents en mode voix : petite icône haut-parleur dans la liste.
 const VOICE_ICON = '<svg class="voice-ic" viewBox="0 0 16 16" role="img" aria-label="mode voix"><title>Mode voix</title><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8"/></svg>';
 
 function renderHeader(agent) {
-  renderVoiceMode(agent);
+  renderMode(agent);
   $('#agent-name').textContent = agent.name;
 
   const status = $('#agent-status');
@@ -263,6 +275,7 @@ export function onAgentEvent(evt) {
   if (evt.agentId === state.current) renderEvent(evt);
 }
 onAttentionChange(() => renderAgents());
+window.addEventListener('modes-changed', () => renderAgents());
 
 // ---------- Actions ----------
 

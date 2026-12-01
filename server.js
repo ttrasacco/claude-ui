@@ -8,12 +8,14 @@ import { loadConfig } from './lib/config.js';
 import { EventBus } from './lib/events.js';
 import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
+import { ModeStore } from './lib/modes.js';
 import { TemplateStore } from './lib/templates.js';
 import { VoiceService } from './lib/voice/service.js';
 import { VoiceSharing } from './lib/voice/share.js';
 import { TTSWorker } from './lib/voice/worker.js';
 import { agentRoutes } from './routes/agents.js';
 import { eventsHandler } from './routes/events.js';
+import { modeRoutes } from './routes/modes.js';
 import { templateRoutes } from './routes/templates.js';
 import { voiceRoutes } from './routes/voice.js';
 
@@ -40,6 +42,7 @@ const manager = new AgentManager({ dataDir: path.join(ROOT, 'data'), defaultCwd:
 manager.on('event', (evt) => bus.publish(evt));
 manager.restore();
 const templates = new TemplateStore({ dataDir: path.join(ROOT, 'data') });
+const modes = new ModeStore({ dataDir: path.join(ROOT, 'data') });
 
 const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: config.voice.engine, voice: config.voice.voice });
 const voice = new VoiceService({
@@ -56,7 +59,8 @@ voice.init();
 const app = new Hono();
 
 app.get('/api/events', eventsHandler(bus));
-app.route('/api', agentRoutes({ manager, channels, mods }));
+app.route('/api', agentRoutes({ manager, channels, mods, modes }));
+app.route('/api', modeRoutes({ modes }));
 app.route('/api', templateRoutes({ templates, manager }));
 app.route('/voice', voiceRoutes(voice, voice.sharing));
 

@@ -19,6 +19,7 @@ export function renderEvent(evt) {
       el = bubble('user', evt.replay ? 'Version orale de la dernière réponse' : evt.text);
       if (evt.channel !== 'web') el.dataset.channel = evt.channel;
       if (evt.voice) el.classList.add('voice'); // envoyé en mode voix : réponse à l'oral
+      else if (evt.mode) el.dataset.mode = evt.mode.name; // envoyé dans un mode perso
       if (evt.replay) el.classList.add('replay');
       if (evt.ts) el.dataset.ts = evt.ts; // heure affichée dans le sommaire des messages
       // Modifiable si on connaît le point de reprise de l'agent juste avant ce message.

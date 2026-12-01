@@ -609,19 +609,21 @@ pre.error { color: var(--err); }
 
 /* ---------- Mode voix ----------
    Interrupteur à gauche de la saisie ; en voix, la zone de saisie prend la teinte d'accent pour qu'on ne se trompe pas. */
-#voice-toggle {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 14px !important; font-weight: 500 !important;
-  color: var(--muted); background: var(--assistant); border-color: var(--assistant-border);
-}
-#voice-toggle svg, #oral-replay svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
-#voice-toggle svg .wave, #oral-replay svg .wave, .voice-ic .wave { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
-#voice-toggle:not([aria-pressed="true"]) .wave { opacity: .35; }
-#voice-toggle:hover { color: var(--text); border-color: var(--muted); }
-#voice-toggle[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-#composer.voice textarea {
+#oral-replay svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+#oral-replay svg .wave, .voice-ic .wave { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+/* Un mode autre que Texte : la zone de saisie prend la teinte d'accent, pour qu'on ne se trompe pas */
+#composer.moded textarea {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--assistant-border));
   background: color-mix(in srgb, var(--accent) 6%, var(--assistant));
 }
+/* Sélecteur de mode, à gauche de la navigation */
+#mode-wrap { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel); overflow: hidden; }
+#mode-wrap .mode-label { padding: 0 8px; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); height: 100%; display: inline-flex; align-items: center; }
+#mode-select { width: auto; height: 100%; border: none; border-radius: 0; background: transparent; padding: 0 6px; font-size: 12.5px; color: var(--text); cursor: pointer; }
+#mode-select:focus-visible { box-shadow: none; outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -2px; }
+#mode-wrap.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+#mode-wrap.active .mode-label { color: #fff; background: var(--accent); border-right-color: var(--accent); }
+#mode-wrap.active #mode-select { color: var(--accent); font-weight: 600; }
 #oral-replay {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
   font-size: 12.5px; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
@@ -635,7 +637,24 @@ pre.error { color: var(--err); }
   background: no-repeat left center / 11px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23c96442' d='M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z'/%3E%3Cpath fill='none' stroke='%23c96442' stroke-width='1.6' stroke-linecap='round' d='M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4'/%3E%3C/svg%3E");
 }
 .msg.user.replay { color: var(--muted); font-style: italic; }
-@media (max-width: 700px) { #voice-toggle .label { display: none; } }
+@media (max-width: 700px) { #mode-wrap .mode-label { display: none; } }
+/* Tes messages envoyés dans un mode perso */
+.msg.user[data-mode]::before { content: "mode : " attr(data-mode); display: block; font-size: 11px; color: var(--accent); margin-bottom: 2px; }
+/* Mode perso d'un agent, dans la liste */
+#agents .mode-tag { flex: none; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); }
+
+/* ---------- Fenêtre « Modes de conversation » ---------- */
+#modes-dialog { width: min(560px, calc(100vw - 32px)); }
+.modes-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.modes-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); }
+.modes-list .m-key { flex: none; min-width: 26px; font-family: var(--font-mono); font-size: 12px; color: var(--accent); font-weight: 600; }
+.modes-list .m-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.modes-list .m-body small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modes-list .m-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; color: var(--muted); border: 1px solid var(--border); }
+.modes-list button { height: 28px; font-size: 12px; }
+.mode-form { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.mode-form h3 { margin: 0; font-size: 14px; }
+.mode-form small { color: var(--muted); font-size: 11.5px; }
 
 dialog {
   border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text);
@@ -657,13 +676,13 @@ legend small { font-weight: normal; color: var(--muted); }
 
 /* ---------- Reprise de session ---------- */
 .segmented { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
-#agent-form .segmented label {
+#agent-form .segmented label, .mode-form .segmented label {
   flex: 1; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
   padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); text-align: center;
 }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; width: auto; }
-#agent-form .segmented label:has(input:checked) { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
-#agent-form .segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+#agent-form .segmented label:has(input:checked), .mode-form .segmented label:has(input:checked) { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
+#agent-form .segmented label:has(input:focus-visible), .mode-form .segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); }
 #session-picker { display: flex; flex-direction: column; gap: 6px; }
 .session-toolbar { display: flex; align-items: center; gap: 8px; }
 .session-list {
