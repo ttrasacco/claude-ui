@@ -475,6 +475,31 @@ button.subtle { color: var(--muted); }
 .tool summary b { color: var(--text); font-weight: 600; }
 .tool code { color: var(--muted); font-size: 12px; }
 .tool[open] { background: var(--code); }
+/* Fichiers modifiés pendant la réponse (Edit / MultiEdit / Write) */
+.changes {
+  max-width: 100%; font-size: 12.5px; padding: 6px 12px; border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--md-code-fg) 35%, var(--border)); background: color-mix(in srgb, var(--md-code-bg) 55%, transparent);
+}
+.changes > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; min-width: 0; white-space: nowrap; }
+.changes > summary::-webkit-details-marker, .change-file > summary::-webkit-details-marker { display: none; }
+.changes > summary::before, .change-file > summary::before { content: "▸"; flex: none; color: var(--muted); transition: transform .15s; }
+.changes[open] > summary::before, .change-file[open] > summary::before { transform: rotate(90deg); }
+.changes-count { flex: none; font-weight: 600; color: var(--md-code-fg); }
+.changes-list { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.change-file { margin-top: 6px; }
+.change-file > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; padding: 2px 0; }
+.change-path { font-family: var(--font-mono); font-size: 12.5px; color: var(--text); overflow-wrap: anywhere; }
+.change-stat { display: inline-flex; gap: 6px; font-family: var(--font-mono); font-size: 12px; }
+.change-stat .ins, .change-diff .ins { color: var(--hl-add); }
+.change-stat .del, .change-diff .del { color: var(--hl-del); }
+.change-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; color: var(--muted); border: 1px solid var(--border); }
+.change-diff { margin: 4px 0 2px; max-height: 420px; font-size: 12.5px; line-height: 1.45; white-space: pre; border-radius: var(--r-sm); }
+.change-diff span { display: block; white-space: pre; }
+.change-diff .ins { background: var(--hl-add-bg); }
+.change-diff .del { background: var(--hl-del-bg); }
+.change-diff .ctx { color: var(--muted); }
+.change-diff .gap { color: var(--muted); text-align: center; }
+
 /* Rafale d'outils regroupée */
 .tool-group {
   font-size: 12.5px; max-width: 100%; padding: 6px 12px; border-radius: var(--r-md);

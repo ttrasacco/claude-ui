@@ -1,5 +1,6 @@
 import { markAskDone, renderAsk } from './asks.js';
 import { $ } from './dom.js';
+import { renderTurnChanges, resetTurn, trackToolResult, trackToolUse } from './changes.js';
 import { copyButton, fillMarkdown } from './markdown.js';
 
 // ---------- Journal de la conversation ----------
@@ -13,6 +14,7 @@ export function renderEvent(evt) {
   let el;
   switch (evt.type) {
     case 'user':
+      resetTurn();
       el = bubble('user', evt.replay ? 'Version orale de la dernière réponse' : evt.text);
       if (evt.channel !== 'web') el.dataset.channel = evt.channel;
       if (evt.voice) el.classList.add('voice'); // envoyé en mode voix : réponse à l'oral
@@ -45,6 +47,7 @@ export function renderEvent(evt) {
       el = bubble('assistant', evt.text);
       break;
     case 'tool_use': {
+      trackToolUse(evt);
       el = document.createElement('details');
       el.className = 'tool pending';
       el.dataset.name = evt.name;
@@ -61,6 +64,7 @@ export function renderEvent(evt) {
       break;
     }
     case 'tool_result': {
+      trackToolResult(evt);
       const tool = toolBlocks.get(evt.toolUseId);
       const pre = document.createElement('pre');
       pre.className = `output ${evt.isError ? 'error' : ''}`;
@@ -88,6 +92,10 @@ export function renderEvent(evt) {
         t.classList.remove('pending');
         const group = t.closest('.tool-group');
         if (group) updateToolGroup(group);
+      }
+      {
+        const changes = renderTurnChanges(); // fichiers modifiés pendant ce tour, juste avant la ligne de fin
+        if (changes) log.append(changes);
       }
       el = document.createElement('div');
       el.className = `result ${evt.isError ? 'error' : ''}`;
@@ -166,6 +174,7 @@ function updateToolGroup(group) {
 export function clearLog() {
   $('#log').innerHTML = '';
   toolBlocks.clear();
+  resetTurn();
 }
 
 function bubble(role, text) {
