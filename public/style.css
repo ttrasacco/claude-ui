@@ -639,7 +639,7 @@ pre.error { color: var(--err); }
 .msg.user.replay { color: var(--muted); font-style: italic; }
 @media (max-width: 700px) { #mode-wrap .mode-label { display: none; } }
 /* Tes messages envoyés dans un mode perso */
-.msg.user[data-mode]::before { content: "mode : " attr(data-mode); display: block; font-size: 11px; color: var(--accent); margin-bottom: 2px; }
+.msg.user[data-mode]::before { content: "comportement : " attr(data-mode); display: block; font-size: 11px; color: var(--accent); margin-bottom: 2px; }
 /* Mode perso d'un agent, dans la liste */
 #agents .mode-tag { flex: none; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); }
 

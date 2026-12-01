@@ -88,10 +88,10 @@
       </div>
       <!-- Barre au-dessus de la saisie : navigation entre tes messages, puis « Travaille… » -->
       <div id="chat-bar">
-        <!-- Mode de la conversation : appliqué à chaque message que tu tapes (voir modes.js) -->
-        <label id="mode-wrap" title="Mode de la conversation : appliqué à chaque message que tu tapes">
-          <span class="mode-label">Mode</span>
-          <select id="mode-select" aria-label="Mode de la conversation"></select>
+        <!-- Comportement de la conversation : appliqué à chaque message que tu tapes (voir modes.js) -->
+        <label id="mode-wrap" title="Comportement : « Par défaut » ne change rien ; les autres modifient chaque message que tu tapes">
+          <span class="mode-label">Comportement</span>
+          <select id="mode-select" aria-label="Comportement de la conversation"></select>
         </label>
         <nav id="prompt-nav" class="menu-wrap" aria-label="Navigation entre tes messages" hidden>
           <div class="segmented-nav">
@@ -129,11 +129,11 @@
 
   <dialog id="modes-dialog">
     <div class="dialog-body">
-      <h2>Modes de conversation</h2>
-      <p class="meta">Un mode s'applique à chaque message que tu tapes : il le fait passer par une commande ou un skill, ou ajoute une consigne avant. Ta bulle garde ton texte tel quel.</p>
+      <h2>Comportements</h2>
+      <p class="meta">« Par défaut », le message part tel quel. Un autre comportement modifie chaque message que tu tapes : il le fait passer par une commande ou un skill, ou ajoute une consigne avant. Ta bulle garde ton texte tel quel.</p>
       <ul id="modes-list" class="modes-list"></ul>
       <form id="mode-form" class="mode-form">
-        <h3 id="mode-form-title">Nouveau mode</h3>
+        <h3 id="mode-form-title">Nouveau comportement</h3>
         <label>Nom <input name="name" required autocomplete="off" placeholder="Concis, Revue ADR, Explique-moi…"></label>
         <div class="segmented mode-kind" role="radiogroup" aria-label="Comportement">
           <label><input type="radio" name="kind" value="command" checked> Commande ou skill</label>

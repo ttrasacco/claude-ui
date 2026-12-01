@@ -4,38 +4,45 @@ import { currentAgent, state } from './state.js';
 
 // ---------- Modes de conversation ----------
 // Le sélecteur de la barre au-dessus de la saisie choisit le mode de l'agent affiché (réglage config.mode) :
-// Texte (⌥T), Voix (⌥V, via /oral), puis tes modes perso (⌥1 à ⌥9), qui font passer chaque message
-// par une commande ou un skill, ou ajoutent une consigne avant. Gérés dans « Gérer les modes… ».
+// Par défaut (⌥D, aucun changement), Voix (⌥V, via /oral), puis tes comportements perso (⌥1 à ⌥9), qui font passer chaque message
+// par une commande ou un skill, ou ajoutent une consigne avant. Gérés dans « Gérer les comportements… ».
 
 const MANAGE = '__manage__';
 const select = $('#mode-select');
 let modes = []; // fournis + perso, dans l'ordre du sélecteur
 let replayFor = null; // agent pour lequel « Écouter la dernière réponse » est proposé
 
-/** Mode d'un agent (l'ancien réglage voiceMode vaut Voix ; un mode supprimé redevient Texte). */
+/** Comportement d'un agent (l'ancien réglage voiceMode vaut Voix ; un comportement supprimé redevient Par défaut). */
 export const modeOf = (agent) => modes.find((m) => m.id === (agent?.mode ?? (agent?.voiceMode ? 'voice' : 'text'))) || modes[0];
 
-const shortcut = (m, i) => (m.id === 'text' ? '⌥T' : m.id === 'voice' ? '⌥V' : `⌥${i - 1}`); // perso : ⌥1, ⌥2…
+const shortcut = (m, i) => (m.id === 'text' ? '⌥D' : m.id === 'voice' ? '⌥V' : `⌥${i - 1}`); // perso : ⌥1, ⌥2…
 
 async function loadModes() {
-  try { modes = await api('GET', '/api/modes'); } catch { modes = [{ id: 'text', name: 'Texte' }, { id: 'voice', name: 'Voix', command: 'oral' }]; }
+  try { modes = await api('GET', '/api/modes'); } catch { modes = [{ id: 'text', name: 'Par défaut', builtin: true }, { id: 'voice', name: 'Voix', command: 'oral', builtin: true }]; }
   fillSelect();
   renderMode(currentAgent());
   window.dispatchEvent(new Event('modes-changed')); // la liste des agents affiche le mode de chacun
 }
 
+const describe = (m) => (m.command ? `Chaque message passe par /${m.command}`
+  : m.instruction ? `Consigne ajoutée à chaque message : ${m.instruction}` : 'Aucun changement : le message part tel quel');
+
 function fillSelect() {
   select.innerHTML = '';
+  // « Par défaut » d'abord, seul ; les comportements qui modifient chaque message, regroupés dessous.
+  const changing = document.createElement('optgroup');
+  changing.label = 'Modifient chaque message';
   modes.forEach((m, i) => {
-    // Le raccourci à droite du nom (espace insécable large : les <option> ne se mettent pas en forme)
-    const opt = new Option(`${m.name} ${shortcut(m, i)}`, m.id);
-    opt.title = m.command ? `Chaque message passe par /${m.command}` : m.instruction ? `Consigne : ${m.instruction}` : 'Le message part tel quel';
-    select.add(opt);
+    // Le raccourci à droite du nom (espace large : les <option> ne se mettent pas en forme)
+    const opt = new Option(`${m.name}\u2003${shortcut(m, i)}`, m.id);
+    opt.title = describe(m);
+    (m.id === 'text' ? select : changing).append(opt);
   });
+  select.append(changing);
   const sep = new Option('──────────', '');
   sep.disabled = true;
   select.add(sep);
-  select.add(new Option('Gérer les modes…', MANAGE));
+  select.add(new Option('Gérer les comportements…', MANAGE));
 }
 
 const PLACEHOLDER = 'Message… (Ctrl/⌘+V pour coller une image)';
@@ -48,8 +55,8 @@ export function renderMode(agent) {
   $('#mode-wrap').classList.toggle('active', mode.id !== 'text');
   $('#composer').classList.toggle('moded', mode.id !== 'text');
   $('#input').placeholder = mode.id === 'text' ? PLACEHOLDER
-    : mode.id === 'voice' ? 'Message — réponse à l’oral… (⌥T pour repasser en texte)'
-      : `Message — mode ${mode.name}… (⌥T pour repasser en texte)`;
+    : mode.id === 'voice' ? 'Message — réponse à l’oral… (⌥D : comportement par défaut)'
+      : `Message — comportement « ${mode.name} »… (⌥D : comportement par défaut)`;
   $('#oral-replay').hidden = !(mode.id === 'voice' && agent && replayFor === agent.id);
 }
 
@@ -70,15 +77,15 @@ async function setMode(id) {
     agent.mode = previous;
     replayFor = null;
     renderMode(agent);
-    alert(`Impossible de changer de mode : ${err.message}`);
+    alert(`Impossible de changer de comportement : ${err.message}`);
   }
 }
 
-// ---------- Fenêtre « Gérer les modes » ----------
+// ---------- Fenêtre « Gérer les comportements » ----------
 
 const dialog = $('#modes-dialog');
 const form = $('#mode-form');
-let editing = null; // id du mode perso en cours de modification
+let editing = null; // id du comportement perso en cours de modification
 
 function renderList() {
   const ul = $('#modes-list');
@@ -88,7 +95,7 @@ function renderList() {
     li.innerHTML = '<span class="m-key"></span><div class="m-body"><b></b><small></small></div>';
     li.querySelector('.m-key').textContent = shortcut(m, i);
     li.querySelector('b').textContent = m.name;
-    li.querySelector('small').textContent = m.command ? `/${m.command} <ton message>` : m.instruction ? `Consigne : ${m.instruction}` : 'Le message part tel quel';
+    li.querySelector('small').textContent = m.command ? `/${m.command} <ton message>` : m.instruction ? `Consigne : ${m.instruction}` : 'Aucun changement : le message part tel quel';
     if (!m.builtin) {
       const edit = document.createElement('button');
       edit.type = 'button';
@@ -99,7 +106,7 @@ function renderList() {
       del.className = 'danger';
       del.textContent = 'Supprimer';
       del.onclick = async () => {
-        if (!confirm(`Supprimer le mode « ${m.name} » ? Les agents qui l'utilisent repasseront en Texte.`)) return;
+        if (!confirm(`Supprimer le comportement « ${m.name} » ? Les agents qui l'utilisent repasseront au comportement par défaut.`)) return;
         await api('DELETE', `/api/modes/${m.id}`);
         if (editing === m.id) resetForm();
         await loadModes();
@@ -126,7 +133,7 @@ function resetForm() {
   editing = null;
   form.reset();
   setKind('command');
-  $('#mode-form-title').textContent = 'Nouveau mode';
+  $('#mode-form-title').textContent = 'Nouveau comportement';
   $('#mode-save').textContent = 'Ajouter';
   $('#mode-cancel-edit').hidden = true;
   $('#mode-error').textContent = '';
@@ -183,7 +190,7 @@ export function bindModes() {
   window.addEventListener('keydown', (e) => {
     if (!e.altKey || e.metaKey || e.ctrlKey || $('#chat').hidden || document.querySelector('dialog[open]')) return;
     let id = null;
-    if (e.code === 'KeyT') id = 'text';
+    if (e.code === 'KeyD') id = 'text';
     else if (e.code === 'KeyV') id = 'voice';
     else if (/^Digit[1-9]$/.test(e.code)) id = modes.filter((m) => !m.builtin)[Number(e.code.slice(5)) - 1]?.id;
     if (!id) return;

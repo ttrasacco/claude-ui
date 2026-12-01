@@ -156,7 +156,7 @@ function modeBadge(a) {
   if (mode.id === 'voice') return VOICE_ICON;
   const tag = document.createElement('span');
   tag.className = 'mode-tag';
-  tag.title = `Mode : ${mode.name}`;
+  tag.title = `Comportement : ${mode.name}`;
   tag.textContent = mode.name;
   return tag.outerHTML;
 }
