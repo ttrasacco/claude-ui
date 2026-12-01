@@ -14,6 +14,8 @@ export function voiceRoutes(voice, sharing) {
     .get('/status', (c) => c.json(voice.snapshot()))
     .get('/messages', (c) => c.json(voice.messages({ limit: Number(c.req.query('limit')) || undefined, agent: c.req.query('agent') })))
 
+    .delete('/messages/:id', (c) => c.json(voice.remove(c.req.param('id'))))
+
     // ---------- Partage ----------
     // Prépare le fichier audio (synthèse + AAC) ; immédiat s'il existe déjà.
     .post('/messages/:id/audio', async (c) => {

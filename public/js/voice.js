@@ -10,6 +10,7 @@ import { attachShare, initShare } from './voice-share.js';
 
 let snapshot = null;
 let listedLatest; // id du message le plus récent connu
+let listedCount; // nombre de messages connu (une suppression le change)
 let allMessages = []; // tous les messages, avec leur conversation d'origine
 let view = 'conversation';
 try { view = localStorage.getItem('voice-view') || 'conversation'; } catch {}
@@ -26,13 +27,14 @@ export async function refreshVoice() {
 export function onVoiceEvent(snap) {
   snapshot = snap;
   renderStatus();
-  if (snap.latest !== listedLatest) refreshMessages();
+  if (snap.latest !== listedLatest || snap.count !== listedCount) refreshMessages();
   else highlightCurrent();
 }
 
 async function refreshMessages() {
   allMessages = await api('GET', '/voice/messages');
   listedLatest = allMessages[0]?.id ?? null;
+  listedCount = allMessages.length;
   renderMessages();
 }
 
@@ -45,6 +47,24 @@ function item(m) {
   li.querySelector('p').textContent = m.preview;
   li.querySelector('button').onclick = () => run(`/voice/play/${encodeURIComponent(m.id)}`);
   attachShare(li, m.id);
+  // Supprimer le message, comme on ferme une conversation : ✕ au survol, en un clic.
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'voice-item-delete';
+  del.textContent = '✕';
+  del.title = 'Supprimer ce message';
+  del.setAttribute('aria-label', del.title);
+  del.onclick = async (e) => {
+    e.stopPropagation();
+    li.classList.add('removing');
+    try {
+      onVoiceEvent(await api('DELETE', `/voice/messages/${encodeURIComponent(m.id)}`));
+    } catch (err) {
+      li.classList.remove('removing');
+      showError(err.message);
+    }
+  };
+  li.append(del);
   return li;
 }
 

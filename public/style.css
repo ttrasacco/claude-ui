@@ -214,6 +214,15 @@ button:disabled:hover { border-color: var(--border); }
 #voice-messages li > div { flex: 1; min-width: 0; }
 .voice-item-share { flex: none; padding: 1px 7px; font-size: 12px; color: var(--muted); opacity: 0; }
 #voice-messages li:hover .voice-item-share, .voice-item-share:focus-visible { opacity: 1; }
+/* Supprimer un message : même bouton que pour fermer une conversation */
+.voice-item-delete {
+  flex: none; border: none; background: none; padding: 2px 6px; font-size: 12px; line-height: 1;
+  color: var(--muted); border-radius: 4px; opacity: 0; cursor: pointer;
+}
+#voice-messages li:hover .voice-item-delete, .voice-item-delete:focus-visible { opacity: 1; }
+.voice-item-delete:hover { color: var(--err); background: var(--user); }
+@media (hover: none) { .voice-item-delete { opacity: 1; font-size: 15px; padding: 6px 8px; } }
+#voice-messages li.removing { opacity: .4; pointer-events: none; }
 @media (hover: none) { .voice-item-share { opacity: 1; } }
 #voice-messages li.exporting time::after { content: " · préparation…"; color: var(--busy); }
 #voice-error.info { color: var(--ok); }
