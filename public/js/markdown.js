@@ -3,11 +3,24 @@
 // au lieu de bloquer toute l'interface.
 
 let render = null;
+let hljs = null; // coloration syntaxique, optionnelle
 const pending = new Set(); // bulles affichées en texte brut en attendant le chargement
+
+// Blocs sans coloration : texte brut et schémas ASCII (une détection automatique les colorerait au hasard).
+const PLAIN = new Set(['text', 'plaintext', 'txt', 'ascii']);
+
+function highlight(code) {
+  const lang = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9).toLowerCase();
+  if (!hljs || !lang || PLAIN.has(lang) || !hljs.getLanguage(lang)) return;
+  code.innerHTML = hljs.highlight(code.textContent, { language: lang, ignoreIllegals: true }).value;
+  code.classList.add('hljs');
+  code.closest('pre')?.setAttribute('data-lang', hljs.getLanguage(lang).name || lang);
+}
 
 function apply(div, text) {
   div.classList.add('md');
   div.innerHTML = render(text);
+  for (const code of div.querySelectorAll('pre > code')) highlight(code);
   // Un bouton « Copier » par bloc de code : on copie le code tel quel, sans la mise en forme.
   for (const pre of div.querySelectorAll('pre')) {
     const wrap = document.createElement('div');
@@ -57,8 +70,13 @@ export function fillMarkdown(div, text) {
   pending.add(div);
 }
 
-Promise.all([import('/vendor/marked.js'), import('/vendor/purify.js')])
-  .then(([{ marked }, { default: DOMPurify }]) => {
+Promise.all([
+  import('/vendor/marked.js'),
+  import('/vendor/purify.js'),
+  import('/vendor/highlight.js').catch(() => null), // sans elle, les blocs de code restent sans couleurs
+])
+  .then(([{ marked }, { default: DOMPurify }, hl]) => {
+    hljs = hl?.default || null;
     // GFM (tableaux, listes de tâches, barré) ; un simple retour à la ligne reste un retour à la ligne.
     marked.use({ gfm: true, breaks: true });
     // Une sortie d'agent ne doit pas pouvoir injecter de script dans la page.

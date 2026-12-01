@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Claude UI">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -84,7 +85,16 @@
           </div>
         </div>
       </header>
-      <div id="log"></div>
+      <div id="log-area">
+        <div id="log"></div>
+        <nav id="prompt-nav" aria-label="Navigation entre tes messages" hidden>
+          <ul id="prompt-list" role="listbox" aria-label="Tes messages" hidden></ul>
+          <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">▲</button>
+          <button type="button" id="prompt-count" title="Liste de tes messages" aria-haspopup="listbox" aria-expanded="false"></button>
+          <button type="button" id="prompt-next" title="Message suivant (⌥↓)" aria-label="Message suivant">▼</button>
+          <button type="button" id="prompt-bottom" title="Aller en bas" aria-label="Aller en bas" hidden>⤓</button>
+        </nav>
+      </div>
       <div id="thinking" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="label"></span></div>
       <form id="composer">
         <div id="attachments" hidden></div>

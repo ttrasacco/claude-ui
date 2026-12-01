@@ -2,6 +2,7 @@ import { bindAgentActions, onAgentEvent, refreshAgents, selectAgent, setHome } f
 import { api, setUnauthorizedHandler } from './api.js';
 import { bindDialog, fillPluginMenus } from './dialog.js';
 import { bindPaste } from './paste.js';
+import { bindPromptNav } from './nav.js';
 import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
 import { bindTemplates } from './templates.js';
@@ -54,6 +55,7 @@ bindDialog();
 bindTemplates();
 bindVoice();
 bindPaste();
+bindPromptNav();
 
 async function init() {
   try {
