@@ -14,6 +14,13 @@ export async function refreshAgents() {
 }
 
 export function renderAgents() {
+  const agent = currentAgent();
+  // Pendant un renommage, ne pas reconstruire la liste (le champ en cours de saisie serait perdu) :
+  // elle l'est à la fin du renommage.
+  if ($('#agents .rename-input')) {
+    if (agent) renderHeader(agent);
+    return;
+  }
   const ul = $('#agents');
   ul.innerHTML = '';
   // Regroupement par dossier de travail, dans l'ordre où chaque dossier apparaît.
@@ -32,7 +39,6 @@ export function renderAgents() {
     ul.append(head);
     for (const a of agents) ul.append(agentItem(a));
   }
-  const agent = currentAgent();
   if (agent) renderHeader(agent);
 }
 
@@ -44,7 +50,7 @@ function agentItem(a) {
   const badge = attn === 'waiting' ? '<span class="attn waiting" title="Attend ta réponse">à toi</span>'
     : attn === 'done' ? '<span class="attn done" title="A terminé pendant que tu étais ailleurs">nouveau</span>' : '';
   li.dataset.id = a.id;
-  li.innerHTML = `<span class="dot ${a.status}"></span><span class="label"><span class="name"></span><span class="sub"></span></span>${a.voiceMode ? VOICE_ICON : ''}${badge}<button class="close-agent" type="button">✕</button>`;
+  li.innerHTML = `<span class="dot ${a.status}"></span><span class="label"><span class="name"></span><span class="sub"></span></span>${a.voiceMode ? VOICE_ICON : ''}${badge}<button class="rename-agent" type="button">✎</button><button class="close-agent" type="button">✕</button>`;
   li.querySelector('.name').textContent = a.name;
   li.title = a.name;
   renderSub(li, a);
@@ -52,6 +58,11 @@ function agentItem(a) {
   close.title = `Fermer « ${a.name} »`;
   close.setAttribute('aria-label', close.title);
   close.onclick = (e) => { e.stopPropagation(); closeAgent(a.id); };
+  const rename = li.querySelector('.rename-agent');
+  rename.title = `Renommer « ${a.name} »`;
+  rename.setAttribute('aria-label', rename.title);
+  rename.onclick = (e) => { e.stopPropagation(); renameInline(li, a); };
+  li.querySelector('.name').ondblclick = (e) => { e.stopPropagation(); renameInline(li, a); };
   li.onclick = () => selectAgent(a.id);
   return li;
 }
@@ -68,6 +79,43 @@ const shortPath = (p) => {
   const parts = s.split('/');
   return parts.length > 4 ? `${parts.slice(0, 2).join('/')}/…/${parts.slice(-2).join('/')}` : s;
 };
+
+// ---------- Renommer un agent depuis la liste ----------
+// ✎ (ou double-clic sur le nom) : le nom devient un champ. Entrée ou clic ailleurs : enregistre ; Échap : annule.
+
+function renameInline(li, a) {
+  const name = li.querySelector('.name');
+  if (li.classList.contains('renaming')) return;
+  li.classList.add('renaming');
+  const input = document.createElement('input');
+  input.className = 'rename-input';
+  input.value = a.name;
+  input.setAttribute('aria-label', 'Nouveau nom');
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const value = input.value.trim();
+    input.remove(); // libère la liste (voir renderAgents)
+    if (save && value && value !== a.name) {
+      a.name = value; // affichage immédiat, confirmé par le serveur
+      try { await api('PATCH', `/api/agents/${a.id}`, { name: value }); } catch (err) { alert(`Renommage impossible : ${err.message}`); }
+      await refreshAgents();
+    } else {
+      renderAgents();
+    }
+  };
+  input.onclick = (e) => e.stopPropagation();
+  input.onkeydown = (e) => {
+    e.stopPropagation(); // ni envoi, ni interruption de l'agent
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  };
+  input.onblur = () => finish(true);
+}
 
 // ---------- Ligne d'état sous chaque agent ----------
 

@@ -145,6 +145,15 @@ aside h1 { font-size: 15px; margin: 0; }
 #agents li.group:hover { background: none; }
 #agents .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #agents .voice-ic { flex: none; width: 13px; height: 13px; fill: var(--accent); color: var(--accent); }
+#agents .rename-agent {
+  flex: none; border: none; background: none; padding: 2px 5px; font-size: 13px; line-height: 1;
+  color: var(--muted); border-radius: 4px; opacity: 0; cursor: pointer;
+}
+#agents li:hover .rename-agent, #agents .rename-agent:focus-visible { opacity: 1; }
+#agents .rename-agent:hover { color: var(--accent); background: var(--user); }
+@media (hover: none) { #agents .rename-agent { opacity: 1; } }
+#agents li.renaming .rename-agent, #agents li.renaming .close-agent { display: none; }
+.rename-input { font-size: inherit; font-weight: 600; padding: 1px 6px; margin: -2px 0 0 -6px; width: calc(100% + 6px); border-color: var(--accent); }
 #agents .close-agent {
   flex: none; border: none; background: none; padding: 2px 6px; font-size: 12px; line-height: 1;
   color: var(--muted); border-radius: 4px; opacity: 0; cursor: pointer;
