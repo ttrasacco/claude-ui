@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { $ } from './dom.js';
+import { fillMarkdown } from './markdown.js';
 import { currentAgent, state } from './state.js';
 
 // ---------- Panneau « ticket » (sessions ticket) ----------
@@ -154,6 +155,8 @@ function stepCard(id) {
 
 // ---------- Résumé ----------
 
+const expanded = new Set(); // contextes dépliés (« Lire la suite »)
+
 function summary() {
   const sec = section('Résumé');
   const s = ticket.summary || {};
@@ -162,16 +165,33 @@ function summary() {
     return sec;
   }
   // Pour quelqu'un qui découvre le sujet : d'abord le contexte, puis ce qu'on veut, qui est concerné, le hors périmètre.
-  const part = (label, value, cls = '') => {
+  // Le texte est en markdown (paragraphes courts, listes) ; les puces « • » des anciens résumés deviennent des listes.
+  const parts = el('div', 'tk-parts');
+  const part = (label, value, cls) => {
     if (!value) return;
     const box = el('div', `tk-part ${cls}`);
-    box.append(el('h4', null, label), el('p', null, value));
-    sec.append(box);
+    const h = el('h4');
+    h.textContent = label;
+    const body = el('div', 'tk-part-body');
+    fillMarkdown(body, String(value).replace(/^\s*[•·]\s+/gm, '- ').replace(/^(?!- )(.+\S)\n(?=- )/gm, '$1\n\n'));
+    box.append(h, body);
+    // Un long contexte est replié : les premières lignes, puis « Lire la suite ».
+    if (cls === 'context' && String(value).length > 420) {
+      const key = `${ticket.key}:context`;
+      const open = expanded.has(key);
+      box.classList.toggle('folded', !open);
+      const more = el('button', 'tk-more', open ? 'Replier' : 'Lire la suite');
+      more.type = 'button';
+      more.onclick = () => { open ? expanded.delete(key) : expanded.add(key); render(); };
+      box.append(more);
+    }
+    parts.append(box);
   };
   part('Contexte', s.context, 'context');
   part('Ce qu’on veut', s.goal, 'goal');
-  part('Qui est concerné', s.who);
-  part('Hors périmètre', s.outOfScope);
+  part('Qui est concerné', s.who, 'who');
+  part('Hors périmètre', s.outOfScope, 'out');
+  sec.append(parts);
   if (s.questions?.length) sec.append(questions(s.questions));
   return sec;
 }

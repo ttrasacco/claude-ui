@@ -10,6 +10,7 @@ Le panneau est lu par l'utilisateur, qui ne connaît pas forcément ce ticket ni
 - Du concret : un exemple, un avant / après, plutôt qu'une règle abstraite.
 - Le résumé commence par le contexte (`context`) : comment ça marche aujourd'hui, ce qui pose problème, pour qui. Puis ce qu'on veut (`goal`), qui est concerné (`who`), le hors périmètre avec ses raisons.
 - Les specs restent courtes, mais compréhensibles seules, sans avoir lu le ticket.
+- Les champs du résumé sont affichés en markdown : des paragraphes de deux ou trois phrases séparés par une ligne vide, des listes à tirets (`- `) dès qu'il y a plusieurs éléments (services, utilisateurs, exclusions), `**gras**` pour le nom en tête de chaque élément. Pas de longs blocs d'un seul tenant ; les références Jira (CS-1527…) en fin de phrase, pas au milieu.
 
 ## Questions ouvertes
 
