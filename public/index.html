@@ -26,6 +26,12 @@
         <button id="new-agent" class="primary">+ Agent</button>
       </div>
     </header>
+    <div id="ticket-start" class="combo">
+      <input id="ticket-start-input" type="text" autocomplete="off" spellcheck="false"
+        placeholder="Commencer un ticket…" aria-label="Commencer un ticket : choisis parmi tes tickets Jira, ou tape une clé ou un lien"
+        role="combobox" aria-expanded="false" aria-controls="ticket-start-list" aria-autocomplete="list">
+      <div id="ticket-start-list" role="listbox" hidden></div>
+    </div>
     <ul id="agents"></ul>
 
     <section id="voice" aria-label="Messages oraux">
@@ -102,7 +108,6 @@
             <button id="more" class="icon" aria-label="Plus d'actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
             <div id="agent-menu" class="menu" role="menu" hidden>
               <button id="save-template" role="menuitem">Créer un template…</button>
-              <button id="ticket-follow" role="menuitem">Suivre un ticket…</button>
               <button id="ticket-unfollow" role="menuitem" hidden>Arrêter le suivi du ticket</button>
               <button id="stop-agent" role="menuitem">Arrêter le process</button>
               <hr>
@@ -201,24 +206,6 @@
     </div>
   </dialog>
 
-  <dialog id="ticket-dialog">
-    <form id="ticket-form" class="dialog-body">
-      <h2>Suivre un ticket</h2>
-      <p class="meta">La session garde sa conversation et reçoit en plus le panneau de suivi : étapes, résumé, specs par dépôt et MR, que l'agent tient à jour au fil du travail.</p>
-      <div class="segmented ticket-source" role="radiogroup" aria-label="Quel ticket">
-        <label><input type="radio" name="source" value="assigned" checked> Parmi mes tickets</label>
-        <label><input type="radio" name="source" value="key"> Clé ou lien</label>
-      </div>
-      <p class="meta source-assigned">L'agent cherche dans Jira les tickets qui te sont assignés et te les propose dans un questionnaire (une autre clé reste possible).</p>
-      <label class="source-key" hidden>Clé ou lien du ticket <input name="key" autocomplete="off" placeholder="PROJ-123, ou https://…/browse/PROJ-123"></label>
-      <label class="check"><input type="checkbox" name="kickoff" checked> Lancer tout de suite la lecture du ticket et la création des branches</label>
-      <p id="ticket-error" class="error"></p>
-      <footer>
-        <button type="button" id="ticket-cancel">Annuler</button>
-        <button class="primary">Suivre</button>
-      </footer>
-    </form>
-  </dialog>
 
   <dialog id="template-dialog">
     <form id="template-form" class="dialog-body">

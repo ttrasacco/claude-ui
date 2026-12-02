@@ -12,6 +12,7 @@ import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
 import { ModeStore } from './lib/modes.js';
 import { TicketStore } from './lib/tickets.js';
+import { JiraAssigned } from './lib/jira-assigned.js';
 import { TOOLS as TICKET_TOOLS } from './mcp/ticket-tools.js';
 import { TemplateStore } from './lib/templates.js';
 import { voiceAvailability } from './lib/voice/availability.js';
@@ -58,6 +59,12 @@ const tickets = new TicketStore({
   dataDir: path.join(ROOT, 'data'),
   onChange: (agentId, ticket) => bus.publish({ type: 'ticket', agentId, ticket }),
 });
+// Tickets Jira assignés (champ « Commencer un ticket ») : récupérés dès le démarrage, puis gardés.
+const jira = new JiraAssigned({
+  dataDir: path.join(ROOT, 'data'),
+  onChange: (state) => bus.publish({ type: 'jira-assigned', ...state }),
+});
+jira.refresh();
 const ticketPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'ticket-mode.md'), 'utf8');
 // Le nom du serveur d'outils porte une empreinte de leurs descriptions : claude garde dans une session la
 // description d'un outil déjà chargé, même reprise ; un nouveau nom l'oblige à lire la nouvelle.
@@ -123,7 +130,7 @@ const app = new Hono();
 
 app.get('/api/events', eventsHandler(bus));
 app.route('/api', agentRoutes({ manager, channels, mods, modes }));
-app.route('/api', ticketRoutes({ manager, tickets }));
+app.route('/api', ticketRoutes({ manager, tickets, jira }));
 app.route('/api', modeRoutes({ modes }));
 app.route('/api', templateRoutes({ templates, manager }));
 app.route('/voice', voiceRoutes(voice, voice.sharing));

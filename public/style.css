@@ -1021,3 +1021,29 @@ aside header { gap: 8px; }
   .tk-parts { grid-template-columns: 1fr 1fr; }
   .tk-part.context, .tk-part.out { grid-column: 1 / -1; }
 }
+
+/* « Commencer un ticket » : champ + liste de tes tickets Jira (barre latérale) */
+#ticket-start { position: relative; padding: 0 14px 10px; }
+#ticket-start-input { width: 100%; height: 32px; padding: 0 10px 0 30px; font-size: 13px; border-radius: var(--r-sm);
+  background: var(--bg) no-repeat 10px center / 13px 13px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.5'%3E%3Cpath d='M8 3v10M3 8h10'/%3E%3C/svg%3E"); }
+#ticket-start-input:focus { border-color: var(--accent); }
+#ticket-start-list { position: absolute; z-index: 30; left: 14px; right: 14px; top: 36px; max-height: min(60vh, 460px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-sm); box-shadow: 0 10px 30px rgba(0,0,0,.35); padding: 4px; }
+#ticket-start-list[hidden] { display: none; }
+.ts-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 6px; font-size: 11.5px; color: var(--muted); }
+.ts-loading::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%;
+  border: 1.5px solid currentColor; border-right-color: transparent; animation: ts-spin .8s linear infinite; vertical-align: -1px; }
+@keyframes ts-spin { to { transform: rotate(360deg); } }
+.ts-refresh { height: 22px; width: 22px; padding: 0; font-size: 13px; background: transparent; border-color: transparent; }
+.ts-refresh:hover:not(:disabled) { border-color: var(--border); }
+.ts-option { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.ts-option.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ts-line { display: flex; align-items: center; gap: 6px; }
+.ts-key { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; color: var(--accent); }
+.ts-status, .ts-badge { margin-left: auto; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.ts-badge { color: var(--ok); }
+.ts-title { font-size: 12.5px; line-height: 1.35; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-title.muted { color: var(--muted); }
+.ts-note { margin: 4px 6px 6px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.ts-note.error { color: var(--err); }

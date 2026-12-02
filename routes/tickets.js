@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { parseKey } from '../lib/tickets.js';
 
 const body = (c) => c.req.json().catch(() => ({}));
 
@@ -19,7 +20,20 @@ const STEP_GOALS = {
  * - POST /api/agents/:id/ticket/tool : appels des outils de l'agent (mcp/ticket-server.js) ;
  * - POST /api/agents/:id/ticket/specs/:spec : l'utilisateur valide ou conteste une spec depuis le panneau.
  */
-export function ticketRoutes({ manager, tickets }) {
+/** Premier message à l'agent d'une session ticket : choisir le ticket, ou commencer par branch et essence. */
+function kickoffMessage(ticket, kickoff) {
+  if (!ticket.key) {
+    // Ticket à choisir : l'agent propose ceux qui sont assignés à l'utilisateur (voir les consignes du mode ticket).
+    return '[ticket] Choisis avec moi le ticket à suivre : propose-moi les tickets Jira qui me sont assignés et pas terminés, '
+      + 'enregistre mon choix avec ticket_set_info'
+      + (kickoff ? ', puis enchaîne sur les étapes branch et essence.' : ', puis attends mes instructions.');
+  }
+  if (!kickoff) return null;
+  return `[ticket] Cette session suit maintenant le ticket ${ticket.key}${ticket.url ? ` (${ticket.url})` : ''}. `
+    + 'Commence par les étapes branch et essence : lis le ticket, crée les branches, puis remplis le panneau (résumé, specs, dépôts).';
+}
+
+export function ticketRoutes({ manager, tickets, jira }) {
   const agentOr404 = (c) => {
     const agent = manager.get(c.req.param('id'));
     if (!agent) throw new HTTPException(404, { message: 'agent inconnu' });
@@ -47,6 +61,22 @@ export function ticketRoutes({ manager, tickets }) {
   };
 
   return new Hono()
+    // Tickets Jira assignés à l'utilisateur (champ « Commencer un ticket ») ; ?refresh=1 force une nouvelle recherche.
+    .get('/jira/assigned', (c) => c.json(jira.refresh({ force: c.req.query('refresh') === '1' })))
+    // Commencer un ticket : une nouvelle session qui le suit (ou celle qui le suit déjà), et qui commence par branch et essence.
+    .post('/tickets/start', async (c) => {
+      const { key, title, url } = await body(c);
+      const k = parseKey(String(key || '').trim()) || parseKey(String(url || '').trim());
+      if (!k) throw new HTTPException(400, { message: 'clé ou lien de ticket non reconnu (ex. PROJ-123, ou https://…/browse/PROJ-123)' });
+      const existing = manager.list().find((a) => a.ticket?.key === k);
+      if (existing) return c.json({ agentId: existing.id, existing: true });
+      let ticket;
+      const agent = manager.create({ name: k }, {
+        beforeStart: (a) => { ticket = tickets.enable(a.id, { key: k, title, url: url || (String(key).startsWith('http') ? key : undefined) }); },
+      });
+      agent.send(kickoffMessage(ticket, true), 'ticket');
+      return c.json({ agentId: agent.id, ticket });
+    })
     .get('/agents/:id/ticket', (c) => c.json(tickets.get(agentOr404(c).id)))
     .post('/agents/:id/ticket', async (c) => {
       const agent = agentOr404(c);
@@ -55,15 +85,8 @@ export function ticketRoutes({ manager, tickets }) {
       const ticket = tickets.enable(agent.id, { key, title, url });
       // Les outils et les consignes du suivi sont donnés au lancement de claude : on le relance (même session).
       if (!wasTicket) agent.restartWhenIdle();
-      if (!ticket.key) {
-        // Ticket à choisir : l'agent propose ceux qui sont assignés à l'utilisateur (voir les consignes du mode ticket).
-        agent.send('[ticket] Choisis avec moi le ticket à suivre : propose-moi les tickets Jira qui me sont assignés et pas terminés, '
-          + 'enregistre mon choix avec ticket_set_info'
-          + (kickoff ? ', puis enchaîne sur les étapes branch et essence.' : ', puis attends mes instructions.'), 'ticket');
-      } else if (kickoff) {
-        agent.send(`[ticket] Cette session suit maintenant le ticket ${ticket.key}${ticket.url ? ` (${ticket.url})` : ''}. `
-          + 'Commence par les étapes branch et essence : lis le ticket, crée les branches, puis remplis le panneau (résumé, specs, dépôts).', 'ticket');
-      }
+      const msg = kickoffMessage(ticket, kickoff);
+      if (msg) agent.send(msg, 'ticket');
       return c.json(ticket);
     })
     .delete('/agents/:id/ticket', (c) => {

@@ -12,6 +12,7 @@ import { bindTemplates } from './templates.js';
 import { bindVoice, onVoiceEvent, refreshVoice, onVoiceProgress } from './voice.js';
 import { bindTicket, onTicketEvent } from './ticket.js';
 import { bindLayout } from './layout.js';
+import { bindTicketStart, onJiraAssigned } from './ticket-start.js';
 
 // ---------- Temps réel ----------
 
@@ -28,6 +29,7 @@ function connectEvents() {
     const evt = JSON.parse(e.data);
     if (evt.type === 'voice') onVoiceEvent(evt);
     else if (evt.type === 'ticket') { onTicketEvent(evt); refreshTicketsSoon(); }
+    else if (evt.type === 'jira-assigned') onJiraAssigned(evt);
     else if (evt.type === 'voice-progress') onVoiceProgress(evt);
     else onAgentEvent(evt);
   };
@@ -52,6 +54,7 @@ bindPromptNav();
 bindModes();
 bindTicket();
 bindLayout();
+bindTicketStart();
 bindPalette();
 bindNotifications();
 setOpenAgent((id) => { if (state.agents.some((a) => a.id === id)) selectAgent(id); });

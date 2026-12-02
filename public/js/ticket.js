@@ -60,7 +60,6 @@ function render() {
   $('#ticket-toggle').hidden = !has;
   $('#ticket-toggle').setAttribute('aria-pressed', String(has && !collapsed));
   if (has) $('#ticket-toggle-label').textContent = ticket.key || 'Ticket';
-  $('#ticket-follow').hidden = has;
   $('#ticket-unfollow').hidden = !has;
   if (!has || collapsed) return;
   // Le panneau est reconstruit à chaque mise à jour : on garde le défilement, et le champ en cours de saisie.
@@ -499,35 +498,6 @@ function toggleCollapsed(force) {
 
 export function bindTicket() {
   $('#ticket-toggle').onclick = () => toggleCollapsed();
-  const dialog = $('#ticket-dialog');
-  const form = $('#ticket-form');
-  // Ticket : parmi les tickets assignés (l'agent les propose) ou par sa clé / son lien.
-  const setSource = (source) => {
-    form.querySelector('.source-assigned').hidden = source !== 'assigned';
-    form.querySelector('.source-key').hidden = source !== 'key';
-    form.elements.key.required = source === 'key';
-    if (source === 'key') form.elements.key.focus();
-  };
-  for (const radio of form.querySelectorAll('input[name="source"]')) radio.onchange = () => setSource(form.elements.source.value);
-  $('#ticket-follow').onclick = () => {
-    form.reset();
-    setSource('assigned');
-    $('#ticket-error').textContent = '';
-    dialog.showModal();
-  };
-  $('#ticket-cancel').onclick = () => dialog.close();
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    const key = data.source === 'key' ? data.key : '';
-    try {
-      ticket = await api('POST', `/api/agents/${state.current}/ticket`, { key, kickoff: !!data.kickoff });
-      toggleCollapsed(false);
-      dialog.close();
-    } catch (err) {
-      $('#ticket-error').textContent = err.message;
-    }
-  };
   $('#ticket-unfollow').onclick = async () => {
     if (!ticket || !confirm(`Arrêter le suivi de ${ticket.key || 'ce ticket'} ? Le panneau et son contenu (specs, historique) seront supprimés ; la conversation est gardée.`)) return;
     await api('DELETE', `/api/agents/${state.current}/ticket`);
