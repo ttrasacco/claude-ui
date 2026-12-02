@@ -31,7 +31,7 @@ export const TOOLS = [
         goal: { type: 'string', description: "Ce qu'on veut, en 2 à 4 phrases complètes : ce qui sera différent à la fin, concrètement, du point de vue de l'utilisateur." },
         who: { type: 'string', description: 'Qui est concerné : les utilisateurs (rôles), puis les services touchés, chacun avec une phrase sur son rôle dans le ticket.' },
         out_of_scope: { type: 'string', description: "Ce qui n'est pas demandé, avec pour chaque point la raison ou le ticket qui s'en occupe." },
-        open_questions: { type: 'array', items: { type: 'string' }, description: 'Points flous à trancher avec l’utilisateur avant de coder, chacun formulé comme une vraie question, avec les options possibles.' },
+        open_questions: { type: 'array', items: { type: 'string' }, description: "La liste à jour des points flous à trancher avec l'utilisateur, chacun formulé comme une vraie question, avec les options possibles. L'utilisateur y répond depuis le panneau ; une question reprise à l'identique garde sa réponse, une question absente de la liste est retirée (une fois tranchée)." },
       },
     },
   },

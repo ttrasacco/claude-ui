@@ -92,6 +92,16 @@ export function ticketRoutes({ manager, tickets }) {
       agent.send(`[ticket] ${again ? 'Relance' : 'Lance'} l'étape ${step} : ${STEP_GOALS[step]}${note ? ` Consigne de l'utilisateur : ${note}` : ''}`, 'ticket');
       return c.json(tickets.get(agent.id));
     })
+    // Réponses aux questions ouvertes, envoyées d'un coup à l'agent.
+    .post('/agents/:id/ticket/questions/answer', async (c) => {
+      const agent = agentOr404(c);
+      const { answers } = await body(c);
+      const answered = tickets.answerQuestions(agent.id, answers || {});
+      if (!answered.length) throw new HTTPException(400, { message: 'aucune réponse à envoyer' });
+      agent.send(`[ticket] Réponses de l'utilisateur aux questions ouvertes :\n${answered.map((q) => `- ${q.id} « ${q.text} » : ${q.answer}`).join('\n')}\n`
+        + 'Mets à jour les specs et le résumé en conséquence, puis retire de la liste les questions tranchées (ticket_set_summary).', 'ticket');
+      return c.json(tickets.get(agent.id));
+    })
     // « Tout valider » : les specs en attente d'un coup, un seul message à l'agent.
     .post('/agents/:id/ticket/specs/validate-all', (c) => {
       const agent = agentOr404(c);

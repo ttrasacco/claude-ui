@@ -62,9 +62,16 @@ function render() {
   $('#ticket-follow').hidden = has;
   $('#ticket-unfollow').hidden = !has;
   if (!has || collapsed) return;
+  // Le panneau est reconstruit à chaque mise à jour : on garde le défilement, et le champ en cours de saisie.
   const scroll = panel.scrollTop;
+  const active = panel.contains(document.activeElement) ? document.activeElement : null;
+  const focus = active?.dataset.focusKey ? { key: active.dataset.focusKey, start: active.selectionStart, end: active.selectionEnd } : null;
   panel.replaceChildren(head(), steps(), summary(), specs(), mrs());
   panel.scrollTop = scroll;
+  if (focus) {
+    const again = panel.querySelector(`[data-focus-key="${CSS.escape(focus.key)}"]`);
+    if (again) { again.focus({ preventScroll: true }); again.setSelectionRange?.(focus.start, focus.end); }
+  }
 }
 
 // ---------- En-tête et étapes ----------
@@ -114,6 +121,7 @@ function stepCard(id) {
   if (s.note) card.append(el('p', 'tk-step-note', s.note));
   const instruction = el('textarea', 'tk-comment');
   instruction.rows = 2;
+  keepDraft(instruction, `step:${id}`);
   instruction.placeholder = 'Consigne pour l’agent (facultatif) : ce qu’il doit faire autrement cette fois…';
   instruction.onkeydown = (e) => e.stopPropagation();
   const err = el('span', 'tk-error');
@@ -124,6 +132,7 @@ function stepCard(id) {
     run.disabled = true;
     try {
       await api('POST', `/api/agents/${state.current}/ticket/steps/${id}`, { instruction: instruction.value });
+      drafts.delete(`${state.current}:step:${id}`);
       openStep = null;
       render();
     } catch (error) {
@@ -157,15 +166,81 @@ function summary() {
   part('Ce qu’on veut', s.goal, 'goal');
   part('Qui est concerné', s.who);
   part('Hors périmètre', s.outOfScope);
-  if (s.questions?.length) {
-    const q = el('div', 'tk-questions');
-    q.append(el('h4', null, `Questions ouvertes (${s.questions.length})`));
-    const ul = el('ul');
-    for (const text of s.questions) ul.append(el('li', null, text));
-    q.append(ul);
-    sec.append(q);
-  }
+  if (s.questions?.length) sec.append(questions(s.questions));
   return sec;
+}
+
+// ---------- Questions ouvertes : y répondre depuis le panneau ----------
+// Les réponses tapées sont gardées (drafts) même quand le panneau se met à jour ; « Envoyer les réponses »
+// les envoie toutes d'un coup à l'agent, qui met à jour les specs et retire les questions tranchées.
+
+const drafts = new Map(); // `${agent}:${champ}` -> texte en cours
+
+/** Un champ du panneau garde sa saisie et son focus quand le panneau se reconstruit. */
+function keepDraft(input, key) {
+  input.dataset.focusKey = key;
+  input.value = drafts.get(`${state.current}:${key}`) || '';
+  input.addEventListener('input', () => drafts.set(`${state.current}:${key}`, input.value));
+}
+
+function questions(list) {
+  const items = list.map((q, i) => (typeof q === 'string' ? { id: `Q${i + 1}`, text: q, status: 'open' } : q));
+  const open = items.filter((q) => q.status !== 'answered');
+  const box = el('div', 'tk-questions');
+  box.append(el('h4', null, open.length ? `Questions ouvertes (${open.length})` : 'Questions ouvertes : toutes répondues'));
+  const ol = el('ol');
+  const key = (q) => `${state.current}:${q.id}`;
+  const send = el('button', 'primary', '');
+  send.type = 'button';
+  const err = el('span', 'tk-error');
+  const refresh = () => {
+    const n = open.filter((q) => (drafts.get(key(q)) || '').trim()).length;
+    send.textContent = n ? `Envoyer les réponses (${n})` : 'Envoyer les réponses';
+    send.disabled = !n;
+  };
+  for (const q of items) {
+    const li = el('li', `tk-question ${q.status === 'answered' ? 'answered' : 'open'}`);
+    li.append(el('span', 'tk-q-text', q.text));
+    if (q.status === 'answered') {
+      li.append(el('div', 'tk-q-answer', `✓ ${q.answer}`));
+    } else {
+      const input = el('textarea', 'tk-q-input');
+      input.rows = 1;
+      input.placeholder = 'Ta réponse…';
+      input.dataset.focusKey = `q:${q.id}`;
+      input.value = drafts.get(key(q)) || '';
+      const grow = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight + 2}px`; };
+      input.oninput = () => { drafts.set(key(q), input.value); grow(); refresh(); };
+      input.onkeydown = (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); }
+      };
+      requestAnimationFrame(grow);
+      li.append(input);
+    }
+    ol.append(li);
+  }
+  box.append(ol);
+  if (open.length) {
+    send.title = 'Envoie toutes les réponses remplies à l’agent (⌘↵ depuis un champ)';
+    send.onclick = async () => {
+      const answers = Object.fromEntries(open.map((q) => [q.id, (drafts.get(key(q)) || '').trim()]).filter(([, a]) => a));
+      send.disabled = true;
+      err.textContent = '';
+      try {
+        await api('POST', `/api/agents/${state.current}/ticket/questions/answer`, { answers });
+        for (const id of Object.keys(answers)) drafts.delete(`${state.current}:${id}`);
+      } catch (error) {
+        err.textContent = error.message;
+        refresh();
+      }
+    };
+    refresh();
+    const actions = el('div', 'tk-q-actions');
+    actions.append(send, err);
+    box.append(actions);
+  }
+  return box;
 }
 
 // ---------- Specs : matrice specs × dépôts ----------
@@ -287,6 +362,7 @@ function specDetail(s, repos) {
     const actions = el('div', 'tk-actions');
     const comment = el('textarea', 'tk-comment');
     comment.rows = 2;
+    keepDraft(comment, `spec:${s.id}`);
     comment.placeholder = 'Ce qui ne va pas, ou un commentaire pour la validation…';
     comment.onclick = (e) => e.stopPropagation();
     comment.onkeydown = (e) => e.stopPropagation();
@@ -294,7 +370,10 @@ function specDetail(s, repos) {
     const act = (action) => async (e) => {
       e.stopPropagation();
       err.textContent = '';
-      try { await api('POST', `/api/agents/${state.current}/ticket/specs/${s.id}`, { action, comment: comment.value }); }
+      try {
+        await api('POST', `/api/agents/${state.current}/ticket/specs/${s.id}`, { action, comment: comment.value });
+        drafts.delete(`${state.current}:spec:${s.id}`);
+      }
       catch (error) { err.textContent = error.message; }
     };
     // Une seule action par spec : la contester (la validation se fait d'un coup, en tête de section).
