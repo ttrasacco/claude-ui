@@ -98,15 +98,21 @@ function steps() {
 function summary() {
   const sec = section('Résumé');
   const s = ticket.summary || {};
-  if (!s.goal && !s.who && !s.outOfScope && !s.questions?.length) {
+  if (!s.context && !s.goal && !s.who && !s.outOfScope && !s.questions?.length) {
     sec.append(el('p', 'tk-empty', 'L’agent le remplira à l’étape « essence », à partir du ticket.'));
     return sec;
   }
-  if (s.goal) sec.append(el('p', 'tk-goal', s.goal));
-  const dl = el('dl', 'tk-facts');
-  if (s.who) dl.append(el('dt', null, 'Concernés'), el('dd', null, s.who));
-  if (s.outOfScope) dl.append(el('dt', null, 'Hors périmètre'), el('dd', null, s.outOfScope));
-  if (dl.children.length) sec.append(dl);
+  // Pour quelqu'un qui découvre le sujet : d'abord le contexte, puis ce qu'on veut, qui est concerné, le hors périmètre.
+  const part = (label, value, cls = '') => {
+    if (!value) return;
+    const box = el('div', `tk-part ${cls}`);
+    box.append(el('h4', null, label), el('p', null, value));
+    sec.append(box);
+  };
+  part('Contexte', s.context, 'context');
+  part('Ce qu’on veut', s.goal, 'goal');
+  part('Qui est concerné', s.who);
+  part('Hors périmètre', s.outOfScope);
   if (s.questions?.length) {
     const q = el('div', 'tk-questions');
     q.append(el('h4', null, `Questions ouvertes (${s.questions.length})`));

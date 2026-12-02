@@ -30,14 +30,15 @@ const TOOLS = [
   },
   {
     name: 'ticket_set_summary',
-    description: "Résumé court et clarifié du fonctionnel attendu, affiché en haut du panneau. Chaque champ fourni remplace l'ancien.",
+    description: "Résumé du ticket, en haut du panneau, écrit pour l'utilisateur qui découvre le sujet (voir « Écrire pour l'utilisateur » dans tes consignes). Chaque champ fourni remplace l'ancien.",
     inputSchema: {
       type: 'object',
       properties: {
-        goal: { type: 'string', description: 'Le but, en 1 à 3 phrases : ce qui doit être possible à la fin.' },
-        who: { type: 'string', description: 'Qui est concerné (rôles, utilisateurs, services).' },
-        out_of_scope: { type: 'string', description: "Ce qui n'est explicitement pas demandé." },
-        open_questions: { type: 'array', items: { type: 'string' }, description: 'Points flous à trancher avec l’utilisateur avant de coder.' },
+        context: { type: 'string', description: "Le contexte, en 3 à 6 phrases : comment ça marche aujourd'hui, ce qui pose problème et pour qui, pourquoi on le change maintenant. Les termes du métier et les noms de services sont expliqués." },
+        goal: { type: 'string', description: "Ce qu'on veut, en 2 à 4 phrases complètes : ce qui sera différent à la fin, concrètement, du point de vue de l'utilisateur." },
+        who: { type: 'string', description: 'Qui est concerné : les utilisateurs (rôles), puis les services touchés, chacun avec une phrase sur son rôle dans le ticket.' },
+        out_of_scope: { type: 'string', description: "Ce qui n'est pas demandé, avec pour chaque point la raison ou le ticket qui s'en occupe." },
+        open_questions: { type: 'array', items: { type: 'string' }, description: 'Points flous à trancher avec l’utilisateur avant de coder, chacun formulé comme une vraie question, avec les options possibles.' },
       },
     },
   },
