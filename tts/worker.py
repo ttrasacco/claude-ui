@@ -117,7 +117,7 @@ class Player:
     def __init__(self, engine) -> None:
         self.engine = engine
         # Vitesse de lecture : appliquée au son produit (étirement temporel), donc valable pour tout moteur.
-        # Lue au début de chaque morceau : un changement en cours de lecture prend effet au paragraphe suivant.
+        # Relue à chaque bloc audio (~0,8 s) : un changement en cours de lecture s'entend presque aussitôt.
         self.speed = float(os.environ.get("CLAUDE_UI_VOICE_SPEED", "1") or 1)
         self.gen = 0
         self.current: str | None = None
@@ -211,7 +211,7 @@ class Player:
         sr = self.engine.sample_rate
         block = int(sr * 0.05)  # écriture par blocs de 50 ms : un stop coupe le son quasi immédiatement
         announced = -1
-        stretcher: TimeStretcher | None = None  # un par morceau de texte, à la vitesse du moment
+        stretcher: TimeStretcher | None = None  # un par morceau de texte ; sa vitesse suit self.speed
 
         def write(stream, audio) -> None:
             audio = np.ascontiguousarray(audio, dtype=np.float32).reshape(-1, 1)
@@ -246,6 +246,7 @@ class Player:
                             emit(type="sentence", id=msg_id, index=index, total=total)
                     if stretcher is None:
                         stretcher = TimeStretcher(self.speed, sr)
+                    stretcher.speed = self.speed  # vitesse du moment, appliquée dès ce bloc
                     write(stream, stretcher.process(audio))
                 if self._alive(gen):
                     # laisse le tampon de la carte son se vider avant de fermer le flux

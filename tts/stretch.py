@@ -6,7 +6,8 @@ trame est choisie, à ± 10 ms près de sa position théorique, là où elle pro
 (corrélation maximale). La voix garde sa hauteur : pas d'effet « voix de souris » en accéléré.
 
 Fonctionne morceau par morceau (le moteur produit l'audio en continu) : `process` rend ce qui est
-définitif, `flush` le reste à la fin d'un passage. La vitesse peut changer en cours de lecture.
+définitif, `flush` le reste à la fin d'un passage. La vitesse peut changer à tout moment (self.speed est
+relue à chaque trame) : elle s'applique dès le bloc audio suivant.
 """
 from __future__ import annotations
 
@@ -80,19 +81,19 @@ class TimeStretcher:
             self.in0 += drop
         return out
 
+    # Toujours traité, même à 1× : la vitesse peut changer à tout moment (self.speed est relu à chaque trame),
+    # il faut donc que l'état (positions, trame précédente) suive tout le flux.
     def process(self, audio: np.ndarray) -> np.ndarray:
-        if self.speed == 1.0:
-            return audio
         self.inp = np.concatenate([self.inp, np.asarray(audio, dtype=np.float32).reshape(-1)])
         return self._run(final=False)
 
     def flush(self) -> np.ndarray:
-        if self.speed == 1.0:
-            return np.zeros(0, dtype=np.float32)
         out = self._run(final=True)
-        # Fin : coupe la queue de silence ajoutée par les dernières trames complétées de zéros.
-        expected = int(round((self.in0 + len(self.inp)) / self.speed))
-        produced = self.out0
-        if produced > expected:
-            out = out[: max(0, len(out) - (produced - expected))]
+        # Fin : coupe la queue de silence ajoutée par les dernières trames complétées de zéros (au-delà de
+        # la dernière trame, il ne reste que ce que l'entrée justifie à la vitesse du moment).
+        end = self.in0 + len(self.inp)
+        rest_in = max(0, end - (self.prev or 0))
+        expected = (self.k - 1) * self.hs + int(round(rest_in / self.speed)) if self.k else 0
+        if self.out0 > expected:
+            out = out[: max(0, len(out) - (self.out0 - expected))]
         return out
