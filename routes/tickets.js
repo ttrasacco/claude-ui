@@ -71,7 +71,8 @@ export function ticketRoutes({ manager, tickets, jira }) {
       const existing = manager.list().find((a) => a.ticket?.key === k);
       if (existing) return c.json({ agentId: existing.id, existing: true });
       let ticket;
-      const agent = manager.create({ name: k }, {
+      // Mode auto, comme dans le terminal : l'agent enchaîne lectures, commandes et modifications sans demander à chaque fois.
+      const agent = manager.create({ name: k, permissionMode: 'auto' }, {
         beforeStart: (a) => { ticket = tickets.enable(a.id, { key: k, title, url: url || (String(key).startsWith('http') ? key : undefined) }); },
       });
       agent.send(kickoffMessage(ticket, true), 'ticket');
