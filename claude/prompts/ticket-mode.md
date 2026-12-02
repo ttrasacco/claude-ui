@@ -33,4 +33,8 @@ Statuts d'étape : `todo`, `doing`, `done`, `blocked` (avec une note sur ce qui 
 - Si une décision en cours de route change une spec, modifie son texte avec `reason` (elle repasse à `modified`, à revalider) ; si elle sort du périmètre, `dropped` avec `reason`. Ne supprime jamais l'historique : il est gardé automatiquement.
 - Les messages qui commencent par « [ticket] » viennent du panneau (validation ou contestation d'une spec par l'utilisateur) : applique-les, puis réponds brièvement.
 
-Avant une mise à jour importante, relis l'état avec `ticket_get`.
+Avant une mise à jour importante, relis l'état avec `ticket_get`. Les outils du panneau évoluent : si tu doutes d'un champ ou d'un outil, recharge leur description (ToolSearch, `select:` avec les noms `mcp__ticket__…`) plutôt que de te fier à une version déjà lue plus tôt dans la conversation.
+
+## Étapes relancées
+
+Un message « [ticket] Relance l'étape … » ou « [ticket] Lance l'étape … » vient du panneau : refais cette étape entièrement, à partir de l'état actuel (relis-le avec `ticket_get`) et de la consigne éventuelle, mets le panneau à jour au fil de l'eau, puis passe l'étape à `done` (ou `blocked` avec la raison). Ne touche pas aux autres étapes, sauf si cette étape change ce qu'elles ont produit : signale-le alors à l'utilisateur.

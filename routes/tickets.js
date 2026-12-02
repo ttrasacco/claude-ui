@@ -3,6 +3,16 @@ import { HTTPException } from 'hono/http-exception';
 
 const body = (c) => c.req.json().catch(() => ({}));
 
+// Ce que chaque étape doit produire (repris dans le message envoyé à l'agent quand on la lance ou relance).
+const STEP_GOALS = {
+  branch: 'crée ou vérifie la branche du ticket dans chaque dépôt concerné, et déclare-les dans le panneau.',
+  essence: 'relis le ticket (description, commentaires, liens) et réécris le résumé et les specs du panneau.',
+  plan: 'propose un plan d’exécution qui cite les specs couvertes, et renseigne la couverture prévue par dépôt ; attends mon accord.',
+  dev: 'implémente ce qui reste à faire, en mettant à jour la couverture des specs au fil de l’eau.',
+  mr: 'prépare ou mets à jour les MR de chaque dépôt ; montre-moi leur description avant de les créer.',
+  review: 'contrôle le ticket dans son ensemble : chaque spec sur l’ensemble des dépôts, les contrats entre dépôts et l’ordre de déploiement.',
+};
+
 /**
  * Routes du suivi de ticket (voir lib/tickets.js) :
  * - GET / POST / DELETE /api/agents/:id/ticket : lire, activer (clé, titre, lien), arrêter le suivi ;
@@ -67,6 +77,20 @@ export function ticketRoutes({ manager, tickets }) {
       const { tool, args } = await body(c);
       if (!tools[tool]) throw new HTTPException(400, { message: `outil inconnu : ${tool}` });
       return c.json(tools[tool](agent.id, args || {}));
+    })
+    // Lancer ou relancer une étape depuis le panneau (comme un job de pipeline).
+    .post('/agents/:id/ticket/steps/:step', async (c) => {
+      const agent = agentOr404(c);
+      const step = c.req.param('step');
+      const { instruction } = await body(c);
+      const t = tickets.get(agent.id);
+      if (!t) throw new HTTPException(404, { message: 'cette session ne suit pas de ticket' });
+      if (!STEP_GOALS[step]) throw new HTTPException(400, { message: `étape inconnue : ${step}` });
+      const again = t.steps[step]?.status !== 'todo';
+      tickets.setStep(agent.id, { step, status: 'doing', note: again ? 'relancée depuis le panneau' : 'lancée depuis le panneau' });
+      const note = String(instruction || '').trim();
+      agent.send(`[ticket] ${again ? 'Relance' : 'Lance'} l'étape ${step} : ${STEP_GOALS[step]}${note ? ` Consigne de l'utilisateur : ${note}` : ''}`, 'ticket');
+      return c.json(tickets.get(agent.id));
     })
     .post('/agents/:id/ticket/specs/:spec', async (c) => {
       const agent = agentOr404(c);

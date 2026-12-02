@@ -81,16 +81,60 @@ function head() {
   return box;
 }
 
+const STEP_STATE = { todo: 'à faire', doing: 'en cours', done: 'faite', blocked: 'bloquée' };
+let openStep = null; // étape dont la fiche est ouverte
+
 function steps() {
+  const box = el('div', 'tk-steps-box');
   const ol = el('ol', 'tk-steps');
   for (const [id, label] of STEPS) {
     const s = ticket.steps?.[id] || { status: 'todo' };
-    const li = el('li', `tk-step ${s.status}`);
-    li.append(el('span', 'ic', STEP_ICON[s.status] || '○'), el('span', null, label));
-    li.title = `${label} : ${{ todo: 'à faire', doing: 'en cours', done: 'faite', blocked: 'bloquée' }[s.status] || s.status}${s.note ? ` — ${s.note}` : ''}`;
+    const li = el('li');
+    const b = el('button', `tk-step ${s.status}${openStep === id ? ' open' : ''}`);
+    b.type = 'button';
+    b.append(el('span', 'ic', STEP_ICON[s.status] || '○'), el('span', null, label));
+    b.title = `${label} : ${STEP_STATE[s.status] || s.status}${s.note ? ` — ${s.note}` : ''} (cliquer pour lancer ou relancer)`;
+    b.setAttribute('aria-expanded', String(openStep === id));
+    b.onclick = () => { openStep = openStep === id ? null : id; render(); };
+    li.append(b);
     ol.append(li);
   }
-  return ol;
+  box.append(ol);
+  if (openStep) box.append(stepCard(openStep));
+  return box;
+}
+
+/** Fiche d'une étape : son état, et la lancer ou la relancer (avec une consigne facultative). */
+function stepCard(id) {
+  const s = ticket.steps?.[id] || { status: 'todo' };
+  const label = STEPS.find(([k]) => k === id)[1];
+  const card = el('div', 'tk-step-card');
+  const when = s.at ? ` · ${new Date(s.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+  card.append(el('div', 'tk-step-head', `${label} — ${STEP_STATE[s.status] || s.status}${when}`));
+  if (s.note) card.append(el('p', 'tk-step-note', s.note));
+  const instruction = el('textarea', 'tk-comment');
+  instruction.rows = 2;
+  instruction.placeholder = 'Consigne pour l’agent (facultatif) : ce qu’il doit faire autrement cette fois…';
+  instruction.onkeydown = (e) => e.stopPropagation();
+  const err = el('span', 'tk-error');
+  const run = el('button', 'primary', s.status === 'todo' ? '▶ Lancer l’étape' : '↻ Relancer l’étape');
+  run.type = 'button';
+  run.onclick = async () => {
+    err.textContent = '';
+    run.disabled = true;
+    try {
+      await api('POST', `/api/agents/${state.current}/ticket/steps/${id}`, { instruction: instruction.value });
+      openStep = null;
+      render();
+    } catch (error) {
+      err.textContent = error.message;
+      run.disabled = false;
+    }
+  };
+  const actions = el('div', 'tk-actions');
+  actions.append(instruction, run, err);
+  card.append(actions);
+  return card;
 }
 
 // ---------- Résumé ----------
