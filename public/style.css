@@ -198,6 +198,13 @@ aside h1 { font-size: 15px; margin: 0; }
 #voice .status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-controls { display: flex; gap: 6px; padding: 0 6px; }
 .voice-controls #voice-play { flex: 1; }
+/* Vitesse de lecture : menu au-dessus du bouton (le panneau est en bas de la barre latérale) */
+#voice-speed { min-width: 0; padding: 0 7px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.voice-controls #voice-play { white-space: nowrap; min-width: 0; }
+.voice-controls { gap: 5px; }
+#voice-speed-menu { top: auto; bottom: calc(100% + 6px); right: 0; min-width: 130px; }
+#voice-speed-menu button[aria-checked="true"] { color: var(--accent); font-weight: 600; }
+#voice-speed-menu button[aria-checked="true"]::before { content: "✓ "; }
 button:disabled { opacity: .45; cursor: default; }
 button:disabled:hover { border-color: var(--border); }
 #voice-error { padding: 0 6px; min-height: 0; }

@@ -37,6 +37,10 @@
         <button id="voice-play" class="primary">▶ Lire</button>
         <button id="voice-prev" aria-label="Précédent" title="Précédent">⏮</button>
         <button id="voice-stop" aria-label="Stop" title="Stop">■</button>
+        <div class="menu-wrap" id="voice-speed-wrap">
+          <button type="button" id="voice-speed" aria-haspopup="menu" aria-expanded="false" title="Vitesse de lecture (sans changer la hauteur de la voix)">1×</button>
+          <div id="voice-speed-menu" class="menu" role="menu" hidden></div>
+        </div>
       </div>
       <div class="voice-view" role="radiogroup" aria-label="Messages affichés">
         <button type="button" data-view="conversation" role="radio" title="Messages oraux de la conversation affichée (Lire et ⏮ s'y limitent)">Cette conversation</button>

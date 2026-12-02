@@ -145,6 +145,7 @@ function renderStatus() {
   label.title = engine.error || error || '';
   dot.className = `dot ${cls}`;
   $('#voice-stop').disabled = status !== 'speaking';
+  if (typeof snapshot.speed === 'number') $('#voice-speed').textContent = speedLabel(snapshot.speed);
   if (error && status === 'idle') showError(error);
 }
 
@@ -180,6 +181,32 @@ function showNote(text, isError = false) {
   if (text && !isError) noteTimer = setTimeout(() => { el.textContent = ''; }, 6000);
 }
 
+// ---------- Vitesse de lecture ----------
+
+const SPEEDS = [0.75, 1, 1.15, 1.25, 1.5, 1.75, 2];
+const speedLabel = (v) => `${String(v).replace('.', ',')}×`;
+
+function toggleSpeedMenu(open = $('#voice-speed-menu').hidden) {
+  const menu = $('#voice-speed-menu');
+  if (open) {
+    menu.innerHTML = '';
+    for (const v of SPEEDS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(v === snapshot?.speed));
+      b.textContent = v === 1 ? '1× (normale)' : speedLabel(v);
+      b.onclick = async () => {
+        toggleSpeedMenu(false);
+        try { onVoiceEvent(await api('POST', '/voice/speed', { speed: v })); } catch (err) { showError(err.message); }
+      };
+      menu.append(b);
+    }
+  }
+  menu.hidden = !open;
+  $('#voice-speed').setAttribute('aria-expanded', String(open));
+}
+
 function formatTime(iso) {
   const d = new Date(iso);
   const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -212,4 +239,6 @@ export function bindVoice() {
   // Autre conversation affichée : la vue « Cette conversation » suit.
   window.addEventListener('agent-selected', () => renderMessages());
   $('#voice-stop').onclick = () => run('/voice/stop');
+  $('#voice-speed').onclick = (e) => { e.stopPropagation(); toggleSpeedMenu(); };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#voice-speed-wrap')) toggleSpeedMenu(false); });
 }

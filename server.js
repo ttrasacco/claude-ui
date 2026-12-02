@@ -55,6 +55,7 @@ const voice = new VoiceService({
   worker: ttsWorker,
   bus,
   availability: voiceStatus,
+  settingsFile: path.join(ROOT, 'data', 'voice.json'),
 });
 voice.sharing = new VoiceSharing({ voice, worker: ttsWorker });
 // Chaque message oral est rattaché à la conversation qui l'écrit (outil Write vers l'inbox, via /oral).

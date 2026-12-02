@@ -5,6 +5,7 @@ puis dialogue en JSON, une ligne par message :
 
   stdin  ← {"cmd": "play", "id": "<id>", "text": "..."}   coupe la lecture en cours et lit le texte
            {"cmd": "stop"}
+           {"cmd": "speed", "value": 1.25}   vitesse de lecture (0.75 à 2), sans changer la hauteur de la voix
            {"cmd": "render", "id": "<id>", "text": "...", "path": "/…/x.wav"}   synthèse vers un fichier, sans lecture
   stdout → {"type": "ready", "engine": "...", "sampleRate": 24000}
            {"type": "started", "id": ...}
@@ -36,6 +37,8 @@ sys.stdout = sys.stderr
 
 import numpy as np  # noqa: E402
 import sounddevice as sd  # noqa: E402
+
+from stretch import TimeStretcher  # noqa: E402
 
 _emit_lock = threading.Lock()
 
@@ -113,6 +116,9 @@ class Player:
 
     def __init__(self, engine) -> None:
         self.engine = engine
+        # Vitesse de lecture : appliquée au son produit (étirement temporel), donc valable pour tout moteur.
+        # Lue au début de chaque morceau : un changement en cours de lecture prend effet au paragraphe suivant.
+        self.speed = float(os.environ.get("CLAUDE_UI_VOICE_SPEED", "1") or 1)
         self.gen = 0
         self.current: str | None = None
         self.lock = threading.Lock()
@@ -205,6 +211,15 @@ class Player:
         sr = self.engine.sample_rate
         block = int(sr * 0.05)  # écriture par blocs de 50 ms : un stop coupe le son quasi immédiatement
         announced = -1
+        stretcher: TimeStretcher | None = None  # un par morceau de texte, à la vitesse du moment
+
+        def write(stream, audio) -> None:
+            audio = np.ascontiguousarray(audio, dtype=np.float32).reshape(-1, 1)
+            for start in range(0, len(audio), block):
+                if not self._alive(gen):
+                    break
+                stream.write(audio[start : start + block])
+
         try:
             with self._output(sr) as stream:
                 while self._alive(gen):
@@ -217,7 +232,10 @@ class Player:
                     if item[0] == "error":
                         return self._finish(gen, type="error", id=msg_id, message=str(item[1]))
                     if item[0] == "end":
-                        stream.write(np.zeros((int(sr * item[1]), 1), dtype=np.float32))
+                        if stretcher is not None:
+                            write(stream, stretcher.flush())  # fin du morceau étiré
+                            stretcher = None
+                        stream.write(np.zeros((int(sr * item[1] / self.speed), 1), dtype=np.float32))
                         continue
                     _, index, audio = item
                     if index != announced:
@@ -226,11 +244,9 @@ class Player:
                             if not self._alive(gen):
                                 break
                             emit(type="sentence", id=msg_id, index=index, total=total)
-                    audio = np.ascontiguousarray(audio, dtype=np.float32).reshape(-1, 1)
-                    for start in range(0, len(audio), block):
-                        if not self._alive(gen):
-                            break
-                        stream.write(audio[start : start + block])
+                    if stretcher is None:
+                        stretcher = TimeStretcher(self.speed, sr)
+                    write(stream, stretcher.process(audio))
                 if self._alive(gen):
                     # laisse le tampon de la carte son se vider avant de fermer le flux
                     time.sleep(stream.latency)
@@ -300,6 +316,11 @@ def main() -> None:
             player.play(str(cmd.get("id")), str(cmd.get("text", "")))
         elif cmd.get("cmd") == "stop":
             player.stop()
+        elif cmd.get("cmd") == "speed":
+            try:
+                player.speed = min(2.0, max(0.75, float(cmd.get("value", 1))))
+            except (TypeError, ValueError):
+                log("vitesse invalide :", cmd.get("value"))
         elif cmd.get("cmd") == "render":
             args = (player, str(cmd.get("id")), str(cmd.get("text", "")), str(cmd.get("path")))
             threading.Thread(target=render, args=args, daemon=True).start()
