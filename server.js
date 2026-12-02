@@ -10,6 +10,7 @@ import { EventBus } from './lib/events.js';
 import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
 import { ModeStore } from './lib/modes.js';
+import { TicketStore } from './lib/tickets.js';
 import { TemplateStore } from './lib/templates.js';
 import { voiceAvailability } from './lib/voice/availability.js';
 import { VoiceService } from './lib/voice/service.js';
@@ -19,6 +20,7 @@ import { agentRoutes } from './routes/agents.js';
 import { eventsHandler } from './routes/events.js';
 import { modeRoutes } from './routes/modes.js';
 import { templateRoutes } from './routes/templates.js';
+import { ticketRoutes } from './routes/tickets.js';
 import { voiceRoutes } from './routes/voice.js';
 import { status as oralStatus } from './scripts/oral.js';
 
@@ -47,6 +49,39 @@ manager.restore();
 const templates = new TemplateStore({ dataDir: path.join(ROOT, 'data') });
 const voiceStatus = voiceAvailability({ enabled: config.voice.enabled, ttsDir: path.join(ROOT, 'tts') });
 const modes = new ModeStore({ dataDir: path.join(ROOT, 'data'), voiceAvailable: voiceStatus.available });
+
+// ---------- Sessions ticket ----------
+// L'état du ticket (panneau de droite) change par les outils de l'agent ou depuis le panneau : publié aux pages.
+const tickets = new TicketStore({
+  dataDir: path.join(ROOT, 'data'),
+  onChange: (agentId, ticket) => bus.publish({ type: 'ticket', agentId, ticket }),
+});
+const ticketPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'ticket-mode.md'), 'utf8');
+// Une session ticket reçoit au lancement son serveur d'outils, ses consignes, et ces outils autorisés d'avance.
+manager.launchExtras = (agent) => {
+  const ticket = tickets.get(agent.id);
+  if (!ticket) return {};
+  return {
+    systemPrompt: ticketPrompt.replace('{{KEY}}', ticket.key).replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
+    allowedTools: ['mcp__ticket'],
+    mcpConfig: {
+      mcpServers: {
+        ticket: {
+          command: process.execPath,
+          args: [path.join(ROOT, 'mcp', 'ticket-server.js')],
+          env: { CLAUDE_UI_AGENT_ID: agent.id, CLAUDE_UI_PORT: String(config.port) },
+        },
+      },
+    },
+  };
+};
+// Liste des agents : la clé du ticket suivi et l'étape en cours (barre latérale).
+manager.agentInfo = (agent) => {
+  const t = tickets.get(agent.id);
+  if (!t) return {};
+  const current = ['review', 'mr', 'dev', 'plan', 'essence', 'branch'].find((s) => t.steps[s]?.status !== 'todo') || 'branch';
+  return { ticket: { key: t.key, step: current, stepStatus: t.steps[current]?.status } };
+};
 
 const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: config.voice.engine, voice: config.voice.voice });
 const voice = new VoiceService({
@@ -83,6 +118,7 @@ const app = new Hono();
 
 app.get('/api/events', eventsHandler(bus));
 app.route('/api', agentRoutes({ manager, channels, mods, modes }));
+app.route('/api', ticketRoutes({ manager, tickets }));
 app.route('/api', modeRoutes({ modes }));
 app.route('/api', templateRoutes({ templates, manager }));
 app.route('/voice', voiceRoutes(voice, voice.sharing));

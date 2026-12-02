@@ -10,14 +10,23 @@ import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
 import { bindTemplates } from './templates.js';
 import { bindVoice, onVoiceEvent, refreshVoice, onVoiceProgress } from './voice.js';
+import { bindTicket, onTicketEvent } from './ticket.js';
 
 // ---------- Temps réel ----------
+
+// Un ticket change : la barre latérale (clé et étape) est rafraîchie, au plus une fois par seconde.
+let ticketTimer = 0;
+const refreshTicketsSoon = () => {
+  clearTimeout(ticketTimer);
+  ticketTimer = setTimeout(() => refreshAgents(), 1000);
+};
 
 function connectEvents() {
   const events = new EventSource('/api/events');
   events.onmessage = (e) => {
     const evt = JSON.parse(e.data);
     if (evt.type === 'voice') onVoiceEvent(evt);
+    else if (evt.type === 'ticket') { onTicketEvent(evt); refreshTicketsSoon(); }
     else if (evt.type === 'voice-progress') onVoiceProgress(evt);
     else onAgentEvent(evt);
   };
@@ -40,6 +49,7 @@ bindVoice();
 bindPaste();
 bindPromptNav();
 bindModes();
+bindTicket();
 bindPalette();
 bindNotifications();
 setOpenAgent((id) => { if (state.agents.some((a) => a.id === id)) selectAgent(id); });

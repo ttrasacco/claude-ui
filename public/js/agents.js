@@ -137,6 +137,11 @@ function renderSub(li, a) {
   else if (a.status === 'busy') text = `en cours · ${elapsed(Date.now() - (a.turnStartedAt || Date.now()))}`;
   else if (a.status === 'error') text = 'erreur';
   else text = [a.status === 'stopped' ? 'arrêté' : 'prêt', a.lastEventAt && ago(a.lastEventAt)].filter(Boolean).join(' · ');
+  // Session ticket : la clé et l'étape en cours d'abord.
+  if (a.ticket) {
+    const label = { branch: 'branche', essence: 'essence', plan: 'plan', dev: 'dév', mr: 'MR', review: 'review' }[a.ticket.step] || a.ticket.step;
+    text = `${a.ticket.key} · ${label}${a.ticket.stepStatus === 'done' ? ' ✓' : a.ticket.stepStatus === 'blocked' ? ' !' : ''} · ${text}`;
+  }
   sub.textContent = text;
   sub.className = `sub ${a.status}`;
 }

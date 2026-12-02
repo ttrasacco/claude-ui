@@ -88,6 +88,10 @@
         </div>
         <div class="actions">
           <button id="run-control" class="run" hidden></button>
+          <button type="button" id="ticket-toggle" class="with-icon" hidden aria-pressed="false" title="Afficher / masquer le suivi du ticket">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M9.5 3v10"/></svg>
+            <span class="btn-label" id="ticket-toggle-label">Ticket</span>
+          </button>
           <button id="edit-agent" class="with-icon" title="Configurer l'agent">
             <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>
             <span class="btn-label">Configurer</span>
@@ -96,6 +100,8 @@
             <button id="more" class="icon" aria-label="Plus d'actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
             <div id="agent-menu" class="menu" role="menu" hidden>
               <button id="save-template" role="menuitem">Créer un template…</button>
+              <button id="ticket-follow" role="menuitem">Suivre un ticket…</button>
+              <button id="ticket-unfollow" role="menuitem" hidden>Arrêter le suivi du ticket</button>
               <button id="stop-agent" role="menuitem">Arrêter le process</button>
               <hr>
               <button id="delete-agent" role="menuitem" class="danger">Supprimer l'agent</button>
@@ -103,44 +109,50 @@
           </div>
         </div>
       </header>
-      <div id="log-area">
-        <div id="log"></div>
-      </div>
-      <!-- Barre au-dessus de la saisie : navigation entre tes messages, puis « Travaille… » -->
-      <div id="chat-bar">
-        <!-- Comportement de la conversation : appliqué à chaque message que tu tapes (voir modes.js) -->
-        <div id="mode-wrap" class="menu-wrap">
-          <button type="button" id="mode-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu">
-            <span class="mode-label">Comportement</span><span id="mode-current"></span><kbd id="mode-current-key"></kbd><span class="chevron" aria-hidden="true">▴</span>
-          </button>
-          <div id="mode-menu" class="menu" hidden>
-            <ul id="mode-options" role="listbox" aria-label="Comportement de la conversation"></ul>
-            <p id="mode-description" aria-live="polite"></p>
-          </div>
+      <!-- Colonne de conversation, et à droite le panneau du ticket suivi (sessions ticket seulement) -->
+      <div class="chat-split">
+        <div class="chat-main">
+        <div id="log-area">
+          <div id="log"></div>
         </div>
-        <nav id="prompt-nav" class="menu-wrap" aria-label="Navigation entre tes messages" hidden>
-          <div class="segmented-nav">
-            <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">↑</button>
-            <button type="button" id="prompt-count" title="Tes messages : aller à l'un d'eux" aria-haspopup="listbox" aria-expanded="false"></button>
-            <button type="button" id="prompt-next" title="Message suivant (⌥↓)" aria-label="Message suivant">↓</button>
+        <!-- Barre au-dessus de la saisie : navigation entre tes messages, puis « Travaille… » -->
+        <div id="chat-bar">
+          <!-- Comportement de la conversation : appliqué à chaque message que tu tapes (voir modes.js) -->
+          <div id="mode-wrap" class="menu-wrap">
+            <button type="button" id="mode-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-menu">
+              <span class="mode-label">Comportement</span><span id="mode-current"></span><kbd id="mode-current-key"></kbd><span class="chevron" aria-hidden="true">▴</span>
+            </button>
+            <div id="mode-menu" class="menu" hidden>
+              <ul id="mode-options" role="listbox" aria-label="Comportement de la conversation"></ul>
+              <p id="mode-description" aria-live="polite"></p>
+            </div>
           </div>
-          <div id="prompt-list" class="menu" hidden>
-            <input id="prompt-filter" type="search" placeholder="Rechercher dans tes messages…" autocomplete="off"
-              role="combobox" aria-expanded="true" aria-controls="prompt-options" aria-label="Rechercher dans tes messages">
-            <ul id="prompt-options" role="listbox" aria-label="Tes messages"></ul>
-            <p id="prompt-empty" hidden>Aucun message ne correspond.</p>
-          </div>
-        </nav>
-        <div id="thinking" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="label"></span></div>
-        <button type="button" id="oral-replay" hidden title="Version orale de la dernière réponse"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4"/></svg>Écouter la dernière réponse</button>
-        <button type="button" id="prompt-bottom" hidden>↓ Revenir en bas</button>
+          <nav id="prompt-nav" class="menu-wrap" aria-label="Navigation entre tes messages" hidden>
+            <div class="segmented-nav">
+              <button type="button" id="prompt-prev" title="Message précédent (⌥↑)" aria-label="Message précédent">↑</button>
+              <button type="button" id="prompt-count" title="Tes messages : aller à l'un d'eux" aria-haspopup="listbox" aria-expanded="false"></button>
+              <button type="button" id="prompt-next" title="Message suivant (⌥↓)" aria-label="Message suivant">↓</button>
+            </div>
+            <div id="prompt-list" class="menu" hidden>
+              <input id="prompt-filter" type="search" placeholder="Rechercher dans tes messages…" autocomplete="off"
+                role="combobox" aria-expanded="true" aria-controls="prompt-options" aria-label="Rechercher dans tes messages">
+              <ul id="prompt-options" role="listbox" aria-label="Tes messages"></ul>
+              <p id="prompt-empty" hidden>Aucun message ne correspond.</p>
+            </div>
+          </nav>
+          <div id="thinking" hidden aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span class="label"></span></div>
+          <button type="button" id="oral-replay" hidden title="Version orale de la dernière réponse"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.8a6 6 0 0 1 0 8.4"/></svg>Écouter la dernière réponse</button>
+          <button type="button" id="prompt-bottom" hidden>↓ Revenir en bas</button>
+        </div>
+        <form id="composer">
+          <div id="cmd-palette" class="cmd-palette" hidden></div>
+          <div id="attachments" hidden></div>
+          <textarea id="input" rows="1" placeholder="Message… (Ctrl/⌘+V pour coller une image)"></textarea>
+          <button class="primary">Envoyer</button>
+        </form>
+        </div>
+        <aside id="ticket-panel" aria-label="Suivi du ticket" hidden></aside>
       </div>
-      <form id="composer">
-        <div id="cmd-palette" class="cmd-palette" hidden></div>
-        <div id="attachments" hidden></div>
-        <textarea id="input" rows="1" placeholder="Message… (Ctrl/⌘+V pour coller une image)"></textarea>
-        <button class="primary">Envoyer</button>
-      </form>
     </section>
   </main>
 
@@ -184,6 +196,22 @@
         </footer>
       </form>
     </div>
+  </dialog>
+
+  <dialog id="ticket-dialog">
+    <form id="ticket-form" class="dialog-body">
+      <h2>Suivre un ticket</h2>
+      <p class="meta">La session garde sa conversation et reçoit en plus le panneau de suivi : étapes, résumé, specs par dépôt et MR, que l'agent tient à jour au fil du travail.</p>
+      <label>Clé du ticket <input name="key" required autocomplete="off" placeholder="PROJ-123"></label>
+      <label>Titre <input name="title" autocomplete="off" placeholder="facultatif : l'agent peut le récupérer dans Jira"></label>
+      <label>Lien <input name="url" autocomplete="off" placeholder="facultatif : https://…/browse/PROJ-123"></label>
+      <label class="check"><input type="checkbox" name="kickoff" checked> Lancer tout de suite la lecture du ticket et la création des branches</label>
+      <p id="ticket-error" class="error"></p>
+      <footer>
+        <button type="button" id="ticket-cancel">Annuler</button>
+        <button class="primary">Suivre</button>
+      </footer>
+    </form>
   </dialog>
 
   <dialog id="template-dialog">

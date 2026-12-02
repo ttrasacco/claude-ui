@@ -1,0 +1,336 @@
+import { api } from './api.js';
+import { $ } from './dom.js';
+import { currentAgent, state } from './state.js';
+
+// ---------- Panneau « ticket » (sessions ticket) ----------
+// L'agent tient l'état à jour avec ses outils (mcp/ticket-server.js) ; chaque changement arrive en direct
+// ({ type: 'ticket' }). Le panneau montre les étapes, le résumé, les specs par dépôt et les MR, et permet
+// de valider ou contester une spec. Une session ordinaire n'a pas de panneau.
+
+const panel = $('#ticket-panel');
+let ticket = null; // ticket de l'agent affiché
+let openSpec = null; // spec dépliée
+
+const STEPS = [
+  ['branch', 'Branche'], ['essence', 'Essence'], ['plan', 'Plan'], ['dev', 'Dév'], ['mr', 'MR'], ['review', 'Review'],
+];
+const STEP_ICON = { todo: '○', doing: '◐', done: '●', blocked: '!' };
+const SPEC = {
+  proposed: ['?', 'à valider'], validated: ['✓', 'validée'], modified: ['✎', 'modifiée, à revalider'],
+  in_progress: ['◐', 'en cours'], done: ['●', 'faite'], verified: ['✔', 'vérifiée'], dropped: ['✕', 'abandonnée'],
+};
+const COVER = { todo: ['○', 'à faire'], doing: ['◐', 'en cours'], done: ['●', 'faite'], verified: ['✔', 'vérifiée'], na: ['—', 'non concerné'] };
+const MR_STATE = { draft: 'brouillon', open: 'ouverte', merged: 'mergée', closed: 'fermée' };
+const CI = { pending: ['○', 'CI en attente'], running: ['◐', 'CI en cours'], success: ['✓', 'CI OK'], failed: ['✕', 'CI en échec'] };
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const collapsedKey = (id) => `ticket-collapsed:${id}`;
+const isCollapsed = (id) => { try { return localStorage.getItem(collapsedKey(id)) === '1'; } catch { return false; } };
+
+/** Agent affiché : charge son ticket (ou masque le panneau). */
+export async function loadTicket(agentId) {
+  ticket = null;
+  openSpec = null;
+  render();
+  if (!agentId) return;
+  try {
+    const t = await api('GET', `/api/agents/${agentId}/ticket`);
+    if (state.current === agentId) { ticket = t; render(); }
+  } catch {}
+}
+
+/** Changement en direct (outil de l'agent, action depuis le panneau, autre onglet). */
+export function onTicketEvent(evt) {
+  if (evt.agentId !== state.current) return;
+  ticket = evt.ticket;
+  render();
+}
+
+function render() {
+  const agent = currentAgent();
+  const has = !!(ticket && agent);
+  const collapsed = has && isCollapsed(agent.id);
+  panel.hidden = !has || collapsed;
+  $('#ticket-toggle').hidden = !has;
+  $('#ticket-toggle').setAttribute('aria-pressed', String(has && !collapsed));
+  if (has) $('#ticket-toggle-label').textContent = ticket.key;
+  $('#ticket-follow').hidden = has;
+  $('#ticket-unfollow').hidden = !has;
+  if (!has || collapsed) return;
+  const scroll = panel.scrollTop;
+  panel.replaceChildren(head(), steps(), summary(), specs(), mrs());
+  panel.scrollTop = scroll;
+}
+
+// ---------- En-tête et étapes ----------
+
+function head() {
+  const box = el('div', 'tk-head');
+  const key = ticket.url ? el('a', 'tk-key', ticket.key) : el('span', 'tk-key', ticket.key);
+  if (ticket.url) { key.href = ticket.url; key.target = '_blank'; key.rel = 'noopener'; }
+  const close = el('button', 'tk-close', '⇥');
+  close.type = 'button';
+  close.title = 'Masquer le panneau (le bouton du ticket, en haut, le rouvre)';
+  close.onclick = () => toggleCollapsed();
+  box.append(key, el('span', 'tk-title', ticket.title || ''), close);
+  return box;
+}
+
+function steps() {
+  const ol = el('ol', 'tk-steps');
+  for (const [id, label] of STEPS) {
+    const s = ticket.steps?.[id] || { status: 'todo' };
+    const li = el('li', `tk-step ${s.status}`);
+    li.append(el('span', 'ic', STEP_ICON[s.status] || '○'), el('span', null, label));
+    li.title = `${label} : ${{ todo: 'à faire', doing: 'en cours', done: 'faite', blocked: 'bloquée' }[s.status] || s.status}${s.note ? ` — ${s.note}` : ''}`;
+    ol.append(li);
+  }
+  return ol;
+}
+
+// ---------- Résumé ----------
+
+function summary() {
+  const sec = section('Résumé');
+  const s = ticket.summary || {};
+  if (!s.goal && !s.who && !s.outOfScope && !s.questions?.length) {
+    sec.append(el('p', 'tk-empty', 'L’agent le remplira à l’étape « essence », à partir du ticket.'));
+    return sec;
+  }
+  if (s.goal) sec.append(el('p', 'tk-goal', s.goal));
+  const dl = el('dl', 'tk-facts');
+  if (s.who) dl.append(el('dt', null, 'Concernés'), el('dd', null, s.who));
+  if (s.outOfScope) dl.append(el('dt', null, 'Hors périmètre'), el('dd', null, s.outOfScope));
+  if (dl.children.length) sec.append(dl);
+  if (s.questions?.length) {
+    const q = el('div', 'tk-questions');
+    q.append(el('h4', null, `Questions ouvertes (${s.questions.length})`));
+    const ul = el('ul');
+    for (const text of s.questions) ul.append(el('li', null, text));
+    q.append(ul);
+    sec.append(q);
+  }
+  return sec;
+}
+
+// ---------- Specs : matrice specs × dépôts ----------
+
+function specs() {
+  const list = ticket.specs || [];
+  const live = list.filter((s) => s.status !== 'dropped');
+  const valid = live.filter((s) => s.status !== 'proposed' && s.status !== 'modified').length;
+  const sec = section('Specs', list.length ? `${valid}/${live.length} validées` : '');
+  if (!list.length) {
+    sec.append(el('p', 'tk-empty', 'Aucune spec pour l’instant.'));
+    return sec;
+  }
+  const repos = (ticket.repos || []).map((r) => r.name);
+  const table = el('table', 'tk-matrix');
+  const head = el('tr');
+  head.append(el('th', 'tk-spec-h', ''));
+  for (const r of repos) {
+    const th = el('th', 'tk-repo-h', r.length > 12 ? `${r.slice(0, 11)}…` : r);
+    th.title = r;
+    head.append(th);
+  }
+  const thead = el('thead');
+  thead.append(head);
+  table.append(thead);
+  const body = el('tbody');
+  // Regroupées par zone, dans l'ordre d'apparition.
+  const zones = new Map();
+  for (const s of list) {
+    if (!zones.has(s.zone)) zones.set(s.zone, []);
+    zones.get(s.zone).push(s);
+  }
+  for (const [zone, items] of zones) {
+    const tr = el('tr', 'tk-zone');
+    const td = el('td', null, zone);
+    td.colSpan = repos.length + 1;
+    tr.append(td);
+    body.append(tr);
+    for (const s of items) {
+      body.append(specRow(s, repos));
+      if (openSpec === s.id) body.append(specDetail(s, repos));
+    }
+  }
+  table.append(body);
+  const wrap = el('div', 'tk-matrix-wrap');
+  wrap.append(table);
+  sec.append(wrap);
+  return sec;
+}
+
+function specRow(s, repos) {
+  const tr = el('tr', `tk-spec ${s.status}${openSpec === s.id ? ' open' : ''}`);
+  const [icon, label] = SPEC[s.status] || ['?', s.status];
+  const main = el('td', 'tk-spec-main');
+  const line = el('div', 'tk-spec-line');
+  line.append(el('span', `tk-status ${s.status}`, icon), el('span', 'tk-id', s.id), el('span', 'tk-text', s.text));
+  main.append(line);
+  main.title = `${s.id} · ${label}`;
+  tr.append(main);
+  for (const r of repos) {
+    const c = s.coverage?.[r];
+    const [ic, lab] = c ? COVER[c.status] || ['?', c.status] : ['', 'non renseigné'];
+    const td = el('td', `tk-cell ${c?.status || 'unset'}`, ic);
+    td.title = `${r} : ${lab}${c?.note ? ` — ${c.note}` : ''}`;
+    tr.append(td);
+  }
+  tr.tabIndex = 0;
+  tr.onclick = () => { openSpec = openSpec === s.id ? null : s.id; render(); };
+  tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.onclick(); } };
+  return tr;
+}
+
+function specDetail(s, repos) {
+  const tr = el('tr', 'tk-detail');
+  const td = el('td');
+  td.colSpan = repos.length + 1;
+  const [, label] = SPEC[s.status] || ['', s.status];
+  td.append(el('p', 'tk-detail-text', s.text));
+  td.append(el('p', 'tk-meta', `${label} · origine : ${s.origin || 'ticket'}`));
+  // Couverture détaillée (preuves)
+  const proofs = repos.filter((r) => s.coverage?.[r]?.note);
+  if (proofs.length) {
+    const ul = el('ul', 'tk-proofs');
+    for (const r of proofs) ul.append(el('li', null, `${r} : ${s.coverage[r].note}`));
+    td.append(ul);
+  }
+  // Historique
+  if (s.history?.length > 1) {
+    const h = el('details', 'tk-history');
+    h.append(el('summary', null, `Historique (${s.history.length})`));
+    const ul = el('ul');
+    for (const e of [...s.history].reverse()) {
+      const when = new Date(e.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const li = el('li');
+      li.append(el('span', 'tk-when', `${when} · ${e.by === 'utilisateur' ? 'toi' : 'agent'}`), ` ${e.event || (SPEC[e.status]?.[1] ?? e.status)}`);
+      if (e.reason) li.append(el('div', 'tk-reason', e.reason));
+      if (e.before) li.append(el('div', 'tk-before', `avant : ${e.before}`));
+      ul.append(li);
+    }
+    h.append(ul);
+    td.append(h);
+  }
+  // Actions de l'utilisateur
+  if (s.status !== 'dropped') {
+    const actions = el('div', 'tk-actions');
+    const comment = el('textarea', 'tk-comment');
+    comment.rows = 2;
+    comment.placeholder = 'Ce qui ne va pas, ou un commentaire pour la validation…';
+    comment.onclick = (e) => e.stopPropagation();
+    comment.onkeydown = (e) => e.stopPropagation();
+    const err = el('span', 'tk-error');
+    const act = (action) => async (e) => {
+      e.stopPropagation();
+      err.textContent = '';
+      try { await api('POST', `/api/agents/${state.current}/ticket/specs/${s.id}`, { action, comment: comment.value }); }
+      catch (error) { err.textContent = error.message; }
+    };
+    const validate = el('button', 'primary', s.status === 'validated' ? 'Revalider' : 'Valider');
+    validate.type = 'button';
+    validate.onclick = act('validate');
+    const contest = el('button', null, 'Contester');
+    contest.type = 'button';
+    contest.onclick = act('contest');
+    actions.append(comment, validate, contest, err);
+    td.append(actions);
+  }
+  tr.append(td);
+  return tr;
+}
+
+// ---------- MR ----------
+
+function mrs() {
+  const repos = ticket.repos || [];
+  const sec = section('Dépôts et MR');
+  if (!repos.length) {
+    sec.append(el('p', 'tk-empty', 'Les dépôts apparaîtront dès que l’agent les aura identifiés.'));
+    return sec;
+  }
+  const ul = el('ul', 'tk-mrs');
+  for (const r of repos) {
+    const li = el('li');
+    const name = el('span', 'tk-mr-repo', r.name);
+    if (r.path) name.title = r.path;
+    li.append(name, el('code', 'tk-branch', r.branch || '— pas de branche'));
+    const status = el('span', 'tk-mr-status');
+    if (r.mr?.url) {
+      const a = el('a', null, r.mr.url.match(/(!|merge_requests\/)(\d+)/)?.[2] ? `!${r.mr.url.match(/(!|merge_requests\/)(\d+)/)[2]}` : 'MR');
+      a.href = r.mr.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      status.append(a, el('span', `tk-mr-state ${r.mr.state}`, MR_STATE[r.mr.state] || r.mr.state));
+      if (r.mr.ci) {
+        const [ic, lab] = CI[r.mr.ci] || ['', r.mr.ci];
+        const ci = el('span', `tk-ci ${r.mr.ci}`, ic);
+        ci.title = lab;
+        status.append(ci);
+      }
+    } else {
+      status.append(el('span', 'tk-mr-state none', 'pas de MR'));
+    }
+    li.append(status);
+    ul.append(li);
+  }
+  sec.append(ul);
+  return sec;
+}
+
+function section(title, meta = '') {
+  const sec = el('section', 'tk-section');
+  const h = el('h3');
+  h.append(el('span', null, title));
+  if (meta) h.append(el('span', 'tk-count', meta));
+  sec.append(h);
+  return sec;
+}
+
+// ---------- Affichage, suivi, arrêt ----------
+
+function toggleCollapsed(force) {
+  const agent = currentAgent();
+  if (!agent) return;
+  const next = force ?? !isCollapsed(agent.id);
+  try { localStorage.setItem(collapsedKey(agent.id), next ? '1' : ''); } catch {}
+  render();
+}
+
+export function bindTicket() {
+  $('#ticket-toggle').onclick = () => toggleCollapsed();
+  const dialog = $('#ticket-dialog');
+  const form = $('#ticket-form');
+  $('#ticket-follow').onclick = () => {
+    form.reset();
+    $('#ticket-error').textContent = '';
+    dialog.showModal();
+    form.elements.key.focus();
+  };
+  $('#ticket-cancel').onclick = () => dialog.close();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    try {
+      ticket = await api('POST', `/api/agents/${state.current}/ticket`, { ...data, kickoff: !!data.kickoff });
+      toggleCollapsed(false);
+      dialog.close();
+    } catch (err) {
+      $('#ticket-error').textContent = err.message;
+    }
+  };
+  $('#ticket-unfollow').onclick = async () => {
+    if (!ticket || !confirm(`Arrêter le suivi de ${ticket.key} ? Le panneau et son contenu (specs, historique) seront supprimés ; la conversation est gardée.`)) return;
+    await api('DELETE', `/api/agents/${state.current}/ticket`);
+    ticket = null;
+    render();
+  };
+  // Le panneau suit l'agent affiché.
+  window.addEventListener('agent-selected', (e) => loadTicket(e.detail));
+}
