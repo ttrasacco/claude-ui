@@ -19,6 +19,7 @@
     <header>
       <h1>Claude UI</h1>
       <div class="side-actions">
+        <button type="button" id="sidebar-hide" class="icon subtle" aria-label="Replier la barre latérale" title="Replier la barre latérale (⌘\)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg></button>
         <button type="button" id="notify-toggle" class="icon subtle" aria-pressed="false" aria-label="Notifications">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11.5V7.2a4 4 0 0 1 8 0v4.3l1.2 1.3H2.8z"/><path d="M6.6 14a1.5 1.5 0 0 0 2.8 0"/></svg>
         </button>
@@ -68,6 +69,7 @@
     <section id="chat" hidden>
       <header>
         <button id="back" class="mobile-only icon" aria-label="Retour">‹</button>
+        <button type="button" id="sidebar-show" class="icon subtle" hidden aria-label="Afficher la barre latérale" title="Afficher la barre latérale (⌘\)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg></button>
         <div class="title">
           <div class="title-row">
             <h2 id="agent-name"></h2>
@@ -151,6 +153,7 @@
           <button class="primary">Envoyer</button>
         </form>
         </div>
+        <div id="ticket-resizer" role="separator" aria-orientation="vertical" aria-label="Largeur du panneau du ticket" tabindex="0" hidden></div>
         <aside id="ticket-panel" aria-label="Suivi du ticket" hidden></aside>
       </div>
     </section>

@@ -855,10 +855,11 @@ legend small { font-weight: normal; color: var(--muted); }
 #ticket-toggle[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 #ticket-toggle svg { fill: none; stroke: currentColor; stroke-width: 1.3; }
 #ticket-panel {
-  flex: none; width: clamp(340px, 34%, 540px); overflow-y: auto; border-left: 1px solid var(--border);
+  /* Par défaut environ la moitié de l'espace ; redimensionnable (poignée à gauche, voir layout.js) */
+  flex: none; width: var(--ticket-panel-width, clamp(380px, 48%, 820px)); min-width: 320px; max-width: max(320px, calc(100% - 360px)); overflow-y: auto; border-left: 1px solid var(--border);
   background: var(--panel); padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 18px;
 }
-@media (max-width: 900px) { #ticket-panel { position: absolute; inset: 0; width: auto; z-index: 20; border-left: none; } }
+@media (max-width: 900px) { #ticket-panel { position: absolute; inset: 0; width: auto; min-width: 0; max-width: none; z-index: 20; border-left: none; } }
 
 .tk-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .tk-key { flex: none; font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
@@ -974,3 +975,23 @@ label.check input { width: auto; }
 .tk-q-option { height: auto; min-height: 26px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; text-align: left; background: var(--panel); }
 .tk-q-option:hover { border-color: var(--accent); }
 .tk-q-option[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+
+/* Poignée de redimensionnement du panneau du ticket */
+#ticket-resizer { flex: none; width: 6px; margin-right: -6px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
+#ticket-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: transparent; transition: background .15s; }
+#ticket-resizer:hover::after, #ticket-resizer:focus-visible::after, body.resizing #ticket-resizer::after { background: var(--accent); }
+#ticket-resizer:focus-visible { outline: none; }
+body.resizing { cursor: col-resize; user-select: none; }
+@media (max-width: 900px) { #ticket-resizer { display: none; } }
+
+/* Barre latérale repliable */
+#sidebar-hide svg, #sidebar-show svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+#sidebar-hide, #sidebar-show { height: 30px; width: 30px; padding: 0; display: grid; place-items: center; flex: none; }
+@media (min-width: 701px) {
+  body.sidebar-hidden { grid-template-columns: 1fr; }
+  body.sidebar-hidden > aside { display: none; }
+}
+@media (max-width: 700px) { #sidebar-hide, #sidebar-show { display: none !important; } }
+aside header h1, #new-agent { white-space: nowrap; }
+aside header .side-actions { gap: 6px; }
+aside header { gap: 8px; }

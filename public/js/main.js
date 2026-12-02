@@ -11,6 +11,7 @@ import { state } from './state.js';
 import { bindTemplates } from './templates.js';
 import { bindVoice, onVoiceEvent, refreshVoice, onVoiceProgress } from './voice.js';
 import { bindTicket, onTicketEvent } from './ticket.js';
+import { bindLayout } from './layout.js';
 
 // ---------- Temps réel ----------
 
@@ -50,6 +51,7 @@ bindPaste();
 bindPromptNav();
 bindModes();
 bindTicket();
+bindLayout();
 bindPalette();
 bindNotifications();
 setOpenAgent((id) => { if (state.agents.some((a) => a.id === id)) selectAgent(id); });
