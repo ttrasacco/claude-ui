@@ -175,6 +175,20 @@ function specs() {
   const live = list.filter((s) => s.status !== 'dropped');
   const valid = live.filter((s) => s.status !== 'proposed' && s.status !== 'modified').length;
   const sec = section('Specs', list.length ? `${valid}/${live.length} validées` : '');
+  // Tout valider : les specs à valider ou modifiées, sauf celles que tu viens de contester (en attente de reformulation).
+  const pending = list.filter((s) => (s.status === 'proposed' || s.status === 'modified')
+    && !(s.history?.at(-1)?.by === 'utilisateur' && String(s.history.at(-1).reason || '').startsWith('contestée')));
+  if (pending.length) {
+    const all = el('button', 'primary tk-validate-all', `✓ Tout valider (${pending.length})`);
+    all.type = 'button';
+    all.title = `Valider ${pending.map((s) => s.id).join(', ')} ; conteste d'abord celles qui ne vont pas`;
+    all.onclick = async () => {
+      all.disabled = true;
+      try { await api('POST', `/api/agents/${state.current}/ticket/specs/validate-all`); }
+      catch (err) { all.disabled = false; alert(err.message); }
+    };
+    sec.querySelector('h3').append(all);
+  }
   if (!list.length) {
     sec.append(el('p', 'tk-empty', 'Aucune spec pour l’instant.'));
     return sec;
@@ -283,13 +297,12 @@ function specDetail(s, repos) {
       try { await api('POST', `/api/agents/${state.current}/ticket/specs/${s.id}`, { action, comment: comment.value }); }
       catch (error) { err.textContent = error.message; }
     };
-    const validate = el('button', 'primary', s.status === 'validated' ? 'Revalider' : 'Valider');
-    validate.type = 'button';
-    validate.onclick = act('validate');
+    // Une seule action par spec : la contester (la validation se fait d'un coup, en tête de section).
+    comment.placeholder = 'Ce qui ne va pas dans cette spec…';
     const contest = el('button', null, 'Contester');
     contest.type = 'button';
     contest.onclick = act('contest');
-    actions.append(comment, validate, contest, err);
+    actions.append(comment, contest, err);
     td.append(actions);
   }
   tr.append(td);

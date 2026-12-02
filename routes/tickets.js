@@ -92,6 +92,14 @@ export function ticketRoutes({ manager, tickets }) {
       agent.send(`[ticket] ${again ? 'Relance' : 'Lance'} l'étape ${step} : ${STEP_GOALS[step]}${note ? ` Consigne de l'utilisateur : ${note}` : ''}`, 'ticket');
       return c.json(tickets.get(agent.id));
     })
+    // « Tout valider » : les specs en attente d'un coup, un seul message à l'agent.
+    .post('/agents/:id/ticket/specs/validate-all', (c) => {
+      const agent = agentOr404(c);
+      const ids = tickets.validateAll(agent.id);
+      if (!ids.length) throw new HTTPException(409, { message: 'aucune spec à valider' });
+      agent.send(`[ticket] L'utilisateur a validé les specs ${ids.join(', ')}.`, 'ticket');
+      return c.json(tickets.get(agent.id));
+    })
     .post('/agents/:id/ticket/specs/:spec', async (c) => {
       const agent = agentOr404(c);
       const id = c.req.param('spec');
