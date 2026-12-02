@@ -199,9 +199,12 @@ aside h1 { font-size: 15px; margin: 0; }
 .voice-controls { display: flex; gap: 6px; padding: 0 6px; }
 .voice-controls #voice-play { flex: 1; }
 /* Vitesse de lecture : menu au-dessus du bouton (le panneau est en bas de la barre latérale) */
-#voice-speed { min-width: 0; padding: 0 7px; font-variant-numeric: tabular-nums; font-size: 12px; }
+/* ⏮, ■ et la vitesse : même taille (la vitesse est dans un conteneur pour son menu : il s'étire comme eux) */
 .voice-controls #voice-play { white-space: nowrap; min-width: 0; }
 .voice-controls { gap: 5px; }
+#voice-speed-wrap { display: flex; }
+#voice-prev, #voice-stop, #voice-speed { flex: none; width: 46px; padding: 0; display: grid; place-items: center; }
+#voice-speed { height: auto; font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: -.02em; }
 #voice-speed-menu { top: auto; bottom: calc(100% + 6px); right: 0; min-width: 130px; }
 #voice-speed-menu button[aria-checked="true"] { color: var(--accent); font-weight: 600; }
 #voice-speed-menu button[aria-checked="true"]::before { content: "✓ "; }
