@@ -995,3 +995,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 aside header h1, #new-agent { white-space: nowrap; }
 aside header .side-actions { gap: 6px; }
 aside header { gap: 8px; }
+
+/* En-tête et pipeline du ticket collés en haut du panneau */
+.tk-top {
+  position: sticky; top: -14px; z-index: 3; margin: -14px -16px 0; padding: 14px 16px 12px;
+  background: var(--panel); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;
+}

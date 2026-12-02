@@ -66,7 +66,10 @@ function render() {
   const scroll = panel.scrollTop;
   const active = panel.contains(document.activeElement) ? document.activeElement : null;
   const focus = active?.dataset.focusKey ? { key: active.dataset.focusKey, start: active.selectionStart, end: active.selectionEnd } : null;
-  panel.replaceChildren(head(), steps(), summary(), specs(), mrs());
+  // L'en-tête et la pipeline restent visibles en haut du panneau quand on fait défiler le reste.
+  const top = el('div', 'tk-top');
+  top.append(head(), steps());
+  panel.replaceChildren(top, ...(openStep ? [stepCard(openStep)] : []), summary(), specs(), mrs());
   panel.scrollTop = scroll;
   if (focus) {
     const again = panel.querySelector(`[data-focus-key="${CSS.escape(focus.key)}"]`);
@@ -102,12 +105,15 @@ function steps() {
     b.append(el('span', 'ic', STEP_ICON[s.status] || '○'), el('span', null, label));
     b.title = `${label} : ${STEP_STATE[s.status] || s.status}${s.note ? ` — ${s.note}` : ''} (cliquer pour lancer ou relancer)`;
     b.setAttribute('aria-expanded', String(openStep === id));
-    b.onclick = () => { openStep = openStep === id ? null : id; render(); };
+    b.onclick = () => {
+      openStep = openStep === id ? null : id;
+      render();
+      if (openStep) panel.scrollTo({ top: 0, behavior: 'smooth' }); // la fiche s'ouvre juste sous la pipeline
+    };
     li.append(b);
     ol.append(li);
   }
   box.append(ol);
-  if (openStep) box.append(stepCard(openStep));
   return box;
 }
 
