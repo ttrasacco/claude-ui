@@ -146,6 +146,12 @@ function renderStatus() {
   dot.className = `dot ${cls}`;
   $('#voice-stop').disabled = status !== 'speaking';
   if (typeof snapshot.speed === 'number') $('#voice-speed').textContent = speedLabel(snapshot.speed);
+  // Page ouverte pendant une lecture : la dernière progression connue vient avec l'état.
+  if (snapshot.timeline && snapshot.current && (!timeline || timeline.id !== snapshot.current)) {
+    timeline = { id: snapshot.current, ...snapshot.timeline, at: performance.now() };
+  }
+  if (status !== 'speaking') timeline = null;
+  renderTimeline();
   if (error && status === 'idle') showError(error);
 }
 
@@ -179,6 +185,87 @@ function showNote(text, isError = false) {
   el.classList.toggle('info', !isError);
   clearTimeout(noteTimer);
   if (text && !isError) noteTimer = setTimeout(() => { el.textContent = ''; }, 6000);
+}
+
+// ---------- Barre de progression ----------
+// La position arrive 4 fois par seconde (voice-progress) ; entre deux, elle avance localement à la vitesse
+// de lecture, pour que la barre glisse. Temps affichés : temps du message à 1×.
+
+let timeline = null; // { id, position, buffered, total, final, at }
+let dragging = null; // position visée pendant un glisser (s)
+let frame = 0;
+
+const clock = (s) => {
+  const t = Math.max(0, Math.round(s));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
+
+export function onVoiceProgress(evt) {
+  timeline = { ...evt, at: performance.now() };
+  renderTimeline();
+}
+
+function livePosition() {
+  if (!timeline) return 0;
+  const elapsed = (performance.now() - timeline.at) / 1000;
+  return Math.min(timeline.position + elapsed * (snapshot?.speed || 1), timeline.buffered);
+}
+
+function renderTimeline() {
+  const box = $('#voice-timeline');
+  const active = snapshot?.status === 'speaking' && timeline && timeline.id === snapshot.current;
+  box.hidden = !active;
+  cancelAnimationFrame(frame);
+  if (!active) return;
+  const total = Math.max(timeline.total, timeline.buffered, 0.01);
+  const pos = dragging ?? livePosition();
+  const pct = (v) => `${Math.min(100, (v / total) * 100)}%`;
+  box.querySelector('.vt-buffered').style.width = pct(timeline.buffered);
+  box.querySelector('.vt-played').style.width = pct(pos);
+  box.querySelector('.vt-handle').style.left = pct(pos);
+  const bar = box.querySelector('.vt-bar');
+  bar.setAttribute('aria-valuemax', String(Math.round(total)));
+  bar.setAttribute('aria-valuenow', String(Math.round(pos)));
+  bar.setAttribute('aria-valuetext', `${clock(pos)} sur ${clock(total)}`);
+  $('#vt-pos').textContent = clock(pos);
+  $('#vt-total').textContent = `${timeline.final ? '' : '~'}${clock(total)}`;
+  frame = requestAnimationFrame(renderTimeline);
+}
+
+async function seek(body) {
+  try { await api('POST', '/voice/seek', body); } catch (err) { showError(err.message); }
+}
+
+function bindTimeline() {
+  const bar = $('#voice-timeline .vt-bar');
+  const at = (e) => {
+    const r = bar.getBoundingClientRect();
+    const total = Math.max(timeline?.total || 0, timeline?.buffered || 0);
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * total;
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    if (!timeline) return;
+    bar.setPointerCapture(e.pointerId);
+    dragging = at(e);
+  });
+  bar.addEventListener('pointermove', (e) => { if (dragging !== null) dragging = at(e); });
+  const release = (e) => {
+    if (dragging === null) return;
+    const to = at(e);
+    dragging = null;
+    if (timeline) timeline = { ...timeline, position: Math.min(to, timeline.buffered), at: performance.now() };
+    seek({ to });
+  };
+  bar.addEventListener('pointerup', release);
+  bar.addEventListener('pointercancel', () => { dragging = null; });
+  bar.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      seek({ delta: e.key === 'ArrowLeft' ? -10 : 10 });
+    }
+  });
+  $('#vt-back').onclick = () => seek({ delta: -10 });
+  $('#vt-fwd').onclick = () => seek({ delta: 10 });
 }
 
 // ---------- Vitesse de lecture ----------
@@ -240,5 +327,6 @@ export function bindVoice() {
   window.addEventListener('agent-selected', () => renderMessages());
   $('#voice-stop').onclick = () => run('/voice/stop');
   $('#voice-speed').onclick = (e) => { e.stopPropagation(); toggleSpeedMenu(); };
+  bindTimeline();
   document.addEventListener('click', (e) => { if (!e.target.closest('#voice-speed-wrap')) toggleSpeedMenu(false); });
 }

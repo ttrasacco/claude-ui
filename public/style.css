@@ -198,6 +198,27 @@ aside h1 { font-size: 15px; margin: 0; }
 #voice .status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-controls { display: flex; gap: 6px; padding: 0 6px; }
 .voice-controls #voice-play { flex: 1; }
+/* Barre de progression de la lecture en cours */
+#voice-timeline { display: flex; flex-direction: column; gap: 4px; padding: 2px 6px 0; }
+.vt-bar { position: relative; height: 14px; cursor: pointer; touch-action: none; outline: none; }
+.vt-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 5px; height: 4px; border-radius: 2px; background: var(--border); }
+.vt-buffered, .vt-played { position: absolute; left: 0; top: 5px; height: 4px; border-radius: 2px; }
+.vt-buffered { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.vt-played { background: var(--accent); }
+.vt-handle {
+  position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--panel); opacity: 0; transition: opacity .15s;
+}
+.vt-bar:hover .vt-handle, .vt-bar:focus-visible .vt-handle, .vt-bar:active .vt-handle { opacity: 1; }
+.vt-bar:focus-visible::before { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent); }
+.vt-row { display: flex; align-items: center; gap: 4px; }
+.vt-row time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 34px; }
+.vt-row time:last-child { text-align: right; margin-left: auto; }
+.vt-row button { height: 22px; padding: 0 7px; font-size: 11px; color: var(--muted); }
+.vt-row button:hover { color: var(--text); }
+#vt-back { margin-left: auto; }
+#voice.collapsed #voice-timeline { display: none; }
+
 /* Vitesse de lecture : menu au-dessus du bouton (le panneau est en bas de la barre latérale) */
 /* ⏮, ■ et la vitesse : même taille (la vitesse est dans un conteneur pour son menu : il s'étire comme eux) */
 .voice-controls #voice-play { white-space: nowrap; min-width: 0; }

@@ -42,6 +42,18 @@
           <div id="voice-speed-menu" class="menu" role="menu" hidden></div>
         </div>
       </div>
+      <!-- Lecture en cours : position, partie déjà générée, durée ; clic ou glisser pour se déplacer -->
+      <div id="voice-timeline" hidden>
+        <div class="vt-bar" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0">
+          <div class="vt-buffered"></div><div class="vt-played"></div><div class="vt-handle"></div>
+        </div>
+        <div class="vt-row">
+          <time id="vt-pos">0:00</time>
+          <button type="button" id="vt-back" title="Reculer de 10 s (←)" aria-label="Reculer de 10 secondes">↺ 10</button>
+          <button type="button" id="vt-fwd" title="Avancer de 10 s (→)" aria-label="Avancer de 10 secondes">10 ↻</button>
+          <time id="vt-total" title="Durée du message (estimée tant qu'il est en cours de génération)">0:00</time>
+        </div>
+      </div>
       <div class="voice-view" role="radiogroup" aria-label="Messages affichés">
         <button type="button" data-view="conversation" role="radio" title="Messages oraux de la conversation affichée (Lire et ⏮ s'y limitent)">Cette conversation</button>
         <button type="button" data-view="all" role="radio" title="Tous les messages oraux, rangés par conversation">Toutes</button>

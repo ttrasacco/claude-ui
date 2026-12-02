@@ -9,7 +9,7 @@ import { bindNotifications, setOpenAgent } from './notify.js';
 import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
 import { bindTemplates } from './templates.js';
-import { bindVoice, onVoiceEvent, refreshVoice } from './voice.js';
+import { bindVoice, onVoiceEvent, refreshVoice, onVoiceProgress } from './voice.js';
 
 // ---------- Temps réel ----------
 
@@ -18,6 +18,7 @@ function connectEvents() {
   events.onmessage = (e) => {
     const evt = JSON.parse(e.data);
     if (evt.type === 'voice') onVoiceEvent(evt);
+    else if (evt.type === 'voice-progress') onVoiceProgress(evt);
     else onAgentEvent(evt);
   };
   // Sur mobile la connexion coupe dès que l'app passe en arrière-plan : au retour on resynchronise.

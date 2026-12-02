@@ -5,11 +5,13 @@ puis dialogue en JSON, une ligne par message :
 
   stdin  ← {"cmd": "play", "id": "<id>", "text": "..."}   coupe la lecture en cours et lit le texte
            {"cmd": "stop"}
+           {"cmd": "seek", "to": 42.0} | {"cmd": "seek", "delta": -10}   se déplacer dans la lecture en cours
            {"cmd": "speed", "value": 1.25}   vitesse de lecture (0.75 à 2), sans changer la hauteur de la voix
            {"cmd": "render", "id": "<id>", "text": "...", "path": "/…/x.wav"}   synthèse vers un fichier, sans lecture
   stdout → {"type": "ready", "engine": "...", "sampleRate": 24000}
            {"type": "started", "id": ...}
            {"type": "sentence", "id": ..., "index": 0, "total": 5}
+           {"type": "progress", "id": ..., "position": 12.3, "buffered": 40.1, "total": 95.0, "final": false}
            {"type": "done", "id": ...} | {"type": "stopped", "id": ...}
            {"type": "error", "id": ..., "message": "..."}
            {"type": "rendered", "id": ..., "path": "..."} | {"type": "render_error", "id": ..., "message": "..."}
@@ -120,6 +122,7 @@ class Player:
         # Relue à chaque bloc audio (~0,8 s) : un changement en cours de lecture s'entend presque aussitôt.
         self.speed = float(os.environ.get("CLAUDE_UI_VOICE_SPEED", "1") or 1)
         self.gen = 0
+        self.seek_to: tuple[str, float] | None = None  # déplacement demandé, appliqué par la lecture en cours
         self.current: str | None = None
         self.lock = threading.Lock()
         self.synth_lock = threading.Lock()  # le modèle n'est appelé que par un thread à la fois
@@ -143,18 +146,28 @@ class Player:
             with sd.OutputStream(samplerate=sr, channels=1, dtype="float32") as stream:
                 yield stream
 
-    def play(self, msg_id: str, text: str) -> None:
+    def play(self, msg_id: str, text: str, cache: str | None = None) -> None:
+        """Lit le message. `cache` : fichier WAV du message ; lu s'il existe (réécoute instantanée,
+        déplacement libre), sinon écrit une fois le message entièrement généré."""
         with self.lock:
             self._interrupt()
             self.gen += 1
             gen = self.gen
             self.current = msg_id
-        threading.Thread(target=self._session, args=(gen, msg_id, text), daemon=True).start()
+            self.seek_to = None
+        threading.Thread(target=self._session, args=(gen, msg_id, text, cache), daemon=True).start()
 
     def stop(self) -> None:
         with self.lock:
             self._interrupt()
             self.gen += 1
+
+    def seek(self, to: float | None = None, delta: float | None = None) -> None:
+        """Se déplacer dans la lecture en cours : à `to` secondes, ou de `delta` secondes (temps du message à 1×)."""
+        with self.lock:
+            if self.current is None:
+                return
+            self.seek_to = ("to", float(to)) if to is not None else ("delta", float(delta or 0))
 
     def _interrupt(self) -> None:
         if self.current is not None:
@@ -170,48 +183,93 @@ class Player:
                 emit(**msg)
                 self.current = None
 
-    def _session(self, gen: int, msg_id: str, text: str) -> None:
-        units = split_units(text, getattr(self.engine, "max_chars", DEFAULT_MAX_CHARS))
-        total = len(units)
-        if not units:
-            return self._finish(gen, type="error", id=msg_id, message="texte vide")
+    def _session(self, gen: int, msg_id: str, text: str, cache: str | None) -> None:
+        sr = self.engine.sample_rate
+        buf = AudioBuffer()
+        bounds: list[tuple[int, int]] = []  # (début en échantillons, index du morceau) : progression par phrase
+        state = {"done": False, "error": None, "chars": 0}
+        units: list[tuple[str, float]] = []
+
+        if cache and os.path.exists(cache):
+            # Déjà généré : tout le son est là, la durée est exacte et on peut se déplacer partout.
+            import soundfile as sf
+
+            audio, file_sr = sf.read(cache, dtype="float32", always_2d=False)
+            if file_sr == sr:
+                buf.append(np.asarray(audio, dtype=np.float32).reshape(-1))
+                bounds.append((0, 0))
+                state["done"] = True
+        if not state["done"]:
+            units = split_units(text, getattr(self.engine, "max_chars", DEFAULT_MAX_CHARS))
+            if not units:
+                return self._finish(gen, type="error", id=msg_id, message="texte vide")
+        total_units = len(units) or 1
+        total_chars = sum(len(u) for u, _ in units) or 1
         with self.lock:
             if not self._alive(gen):
                 return  # déjà remplacée par une autre lecture
-            emit(type="started", id=msg_id, total=total)
+            emit(type="started", id=msg_id, total=total_units)
 
-        # File non bornée : le producteur ne doit jamais rester bloqué (il tient synth_lock).
-        # Éléments : ("chunk", index, audio) | ("end", pause) | ("error", exc) | None (fin).
-        audio_q: queue.Queue = queue.Queue()
         streaming = hasattr(self.engine, "stream")
 
         def produce() -> None:
+            """Génère le son dans `buf`, plus vite que la lecture : on peut se déplacer dans ce qui est déjà là."""
             for i, (unit, pause) in enumerate(units):
                 try:
                     with self.synth_lock:
                         if not self._alive(gen):
-                            break
+                            return
+                        bounds.append((buf.length, i))
                         if streaming:
                             # le son démarre dès le premier morceau généré
                             for chunk in self.engine.stream(unit):
                                 if not self._alive(gen):
-                                    break
-                                audio_q.put(("chunk", i, chunk))
+                                    return
+                                buf.append(np.asarray(chunk, dtype=np.float32).reshape(-1))
                         else:
-                            audio_q.put(("chunk", i, self.engine.synthesize(unit)))
+                            buf.append(np.asarray(self.engine.synthesize(unit), dtype=np.float32).reshape(-1))
                 except Exception as err:  # noqa: BLE001
                     traceback.print_exc()
-                    audio_q.put(("error", err))
+                    state["error"] = err
                     return
-                audio_q.put(("end", pause))
-            audio_q.put(None)
+                buf.append(np.zeros(int(sr * pause), dtype=np.float32))  # pause : accélérée avec le reste
+                state["chars"] += len(unit)
+            state["done"] = True
+            if cache:
+                # Message entier : on le garde pour les réécoutes (et le partage, qui n'a plus à le regénérer).
+                try:
+                    import soundfile as sf
 
-        threading.Thread(target=produce, daemon=True).start()
+                    tmp = f"{cache}.part"
+                    sf.write(tmp, buf.view(0, buf.length), sr, format="WAV")
+                    os.replace(tmp, cache)
+                except Exception:  # noqa: BLE001
+                    traceback.print_exc()
 
-        sr = self.engine.sample_rate
+        if units:
+            threading.Thread(target=produce, daemon=True).start()
+
         block = int(sr * 0.05)  # écriture par blocs de 50 ms : un stop coupe le son quasi immédiatement
+        step = int(sr * 0.2)  # lecture par pas de 0,2 s : vitesse et déplacement s'appliquent aussitôt
+        cursor = 0  # position de lecture dans `buf` (temps du message à 1×)
+        stretcher: TimeStretcher | None = None
         announced = -1
-        stretcher: TimeStretcher | None = None  # un par morceau de texte ; sa vitesse suit self.speed
+        last_progress = 0.0
+
+        def total_estimate() -> float:
+            if state["done"]:
+                return buf.length / sr
+            # Pendant la génération : on extrapole d'après le texte déjà dit.
+            return max(buf.length / sr, buf.length / sr * total_chars / max(state["chars"], 1)) if state["chars"] else 0.0
+
+        def progress(force: bool = False) -> None:
+            nonlocal last_progress
+            now = time.monotonic()
+            if not force and now - last_progress < 0.25:
+                return
+            last_progress = now
+            emit(type="progress", id=msg_id, position=round(cursor / sr, 2), buffered=round(buf.length / sr, 2),
+                 total=round(total_estimate(), 2), final=state["done"])
 
         def write(stream, audio) -> None:
             audio = np.ascontiguousarray(audio, dtype=np.float32).reshape(-1, 1)
@@ -223,38 +281,66 @@ class Player:
         try:
             with self._output(sr) as stream:
                 while self._alive(gen):
-                    try:
-                        item = audio_q.get(timeout=0.1)
-                    except queue.Empty:
+                    if state["error"] is not None:
+                        return self._finish(gen, type="error", id=msg_id, message=str(state["error"]))
+                    with self.lock:
+                        request, self.seek_to = self.seek_to, None
+                    if request is not None:
+                        kind, value = request
+                        target = value if kind == "to" else cursor / sr + value
+                        limit = buf.length if state["done"] else 10**12  # au-delà du généré : on attend la génération
+                        cursor = int(min(max(0.0, target) * sr, limit))
+                        stretcher = None  # repart proprement au nouvel endroit
+                        progress(force=True)
+                    if cursor >= buf.length:
+                        if state["done"]:
+                            break
+                        time.sleep(0.02)  # la génération n'est pas encore arrivée là
                         continue
-                    if item is None:
-                        break
-                    if item[0] == "error":
-                        return self._finish(gen, type="error", id=msg_id, message=str(item[1]))
-                    if item[0] == "end":
-                        if stretcher is not None:
-                            write(stream, stretcher.flush())  # fin du morceau étiré
-                            stretcher = None
-                        stream.write(np.zeros((int(sr * item[1] / self.speed), 1), dtype=np.float32))
-                        continue
-                    _, index, audio = item
+                    chunk = buf.view(cursor, min(buf.length, cursor + step))
+                    cursor += len(chunk)
+                    index = next((i for start, i in reversed(bounds) if start <= cursor), 0)
                     if index != announced:
                         announced = index
                         with self.lock:
                             if not self._alive(gen):
                                 break
-                            emit(type="sentence", id=msg_id, index=index, total=total)
+                            emit(type="sentence", id=msg_id, index=index, total=total_units)
                     if stretcher is None:
                         stretcher = TimeStretcher(self.speed, sr)
-                    stretcher.speed = self.speed  # vitesse du moment, appliquée dès ce bloc
-                    write(stream, stretcher.process(audio))
+                    stretcher.speed = self.speed
+                    write(stream, stretcher.process(chunk))
+                    progress()
                 if self._alive(gen):
+                    if stretcher is not None:
+                        write(stream, stretcher.flush())
+                    progress(force=True)
                     # laisse le tampon de la carte son se vider avant de fermer le flux
                     time.sleep(stream.latency)
         except Exception as err:  # noqa: BLE001
             traceback.print_exc()
             return self._finish(gen, type="error", id=msg_id, message=f"lecture audio : {err}")
         self._finish(gen, type="done", id=msg_id)
+
+
+class AudioBuffer:
+    """Son du message en cours, qui grandit pendant la génération (lu en parallèle par la lecture)."""
+
+    def __init__(self) -> None:
+        self.data = np.zeros(24000 * 30, dtype=np.float32)
+        self.length = 0
+
+    def append(self, audio: np.ndarray) -> None:
+        need = self.length + len(audio)
+        if need > len(self.data):
+            grown = np.zeros(max(need, len(self.data) * 2), dtype=np.float32)
+            grown[: self.length] = self.data[: self.length]
+            self.data = grown  # nouveau tableau : une lecture en cours garde l'ancien, toujours valide
+        self.data[self.length : need] = audio
+        self.length = need
+
+    def view(self, start: int, end: int) -> np.ndarray:
+        return self.data[start:end].copy()
 
 
 # ---------- Export en fichier ----------
@@ -314,7 +400,9 @@ def main() -> None:
             log("commande illisible :", line[:200])
             continue
         if cmd.get("cmd") == "play":
-            player.play(str(cmd.get("id")), str(cmd.get("text", "")))
+            player.play(str(cmd.get("id")), str(cmd.get("text", "")), cmd.get("cache"))
+        elif cmd.get("cmd") == "seek":
+            player.seek(cmd.get("to"), cmd.get("delta"))
         elif cmd.get("cmd") == "stop":
             player.stop()
         elif cmd.get("cmd") == "speed":
