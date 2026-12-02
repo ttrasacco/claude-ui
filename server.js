@@ -70,12 +70,17 @@ const ticketPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'ticke
 // description d'un outil déjà chargé, même reprise ; un nouveau nom l'oblige à lire la nouvelle.
 const ticketServer = `ticket_${crypto.createHash('sha1').update(JSON.stringify(TICKET_TOOLS)).digest('hex').slice(0, 6)}`;
 // Une session ticket reçoit au lancement son serveur d'outils, ses consignes, et ces outils autorisés d'avance.
+// Lectures Jira / Confluence sans demande d'autorisation dans une session ticket (lire le ticket, ses commentaires,
+// les tickets liés) ; les écritures (commenter, changer le statut, modifier) restent soumises à l'accord de l'utilisateur.
+const ATLASSIAN_READ = ['getJiraIssue', 'searchJiraIssuesUsingJql', 'listJiraIssueComments', 'getAccessibleAtlassianResources',
+  'atlassianUserInfo', 'getConfluenceContent', 'searchConfluence', 'search', 'discover', 'executeRead', 'getGraphContext', 'getGraphObject']
+  .map((t) => `mcp__claude_ai_Atlassian_MCP__${t}`);
 manager.launchExtras = (agent) => {
   const ticket = tickets.get(agent.id);
   if (!ticket) return {};
   return {
     systemPrompt: ticketPrompt.replaceAll('{{SERVER}}', ticketServer).replace('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
-    allowedTools: [`mcp__${ticketServer}`],
+    allowedTools: [`mcp__${ticketServer}`, ...ATLASSIAN_READ],
     mcpConfig: {
       mcpServers: {
         [ticketServer]: {
