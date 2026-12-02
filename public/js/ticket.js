@@ -204,11 +204,37 @@ function questions(list) {
     if (q.status === 'answered') {
       li.append(el('div', 'tk-q-answer', `✓ ${q.answer}`));
     } else {
+      // Réponses proposées par l'agent (comme son questionnaire) : un clic choisit ; « Autre… » pour répondre librement.
       const input = el('textarea', 'tk-q-input');
+      if (q.options?.length) {
+        const chips = el('div', 'tk-q-options');
+        const mark = () => {
+          for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.label === (drafts.get(key(q)) || '').trim()));
+        };
+        for (const o of q.options) {
+          const b = el('button', 'tk-q-option', o.label);
+          b.type = 'button';
+          b.dataset.label = o.label;
+          if (o.description) b.title = o.description;
+          b.onclick = () => {
+            const picked = (drafts.get(key(q)) || '').trim() === o.label;
+            drafts.set(key(q), picked ? '' : o.label); // un second clic retire le choix
+            input.value = '';
+            mark();
+            refresh();
+          };
+          chips.append(b);
+        }
+        input.addEventListener('input', mark);
+        requestAnimationFrame(mark);
+        li.append(chips);
+      }
       input.rows = 1;
-      input.placeholder = 'Ta réponse…';
+      input.placeholder = q.options?.length ? 'Autre…' : 'Ta réponse…';
       input.dataset.focusKey = `q:${q.id}`;
-      input.value = drafts.get(key(q)) || '';
+      // Le champ ne montre que la réponse libre : une proposition choisie se voit sur son bouton.
+      const draft = drafts.get(key(q)) || '';
+      input.value = q.options?.some((o) => o.label === draft) ? '' : draft;
       const grow = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight + 2}px`; };
       input.oninput = () => { drafts.set(key(q), input.value); grow(); refresh(); };
       input.onkeydown = (e) => {

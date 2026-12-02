@@ -11,6 +11,10 @@ Le panneau est lu par l'utilisateur, qui ne connaît pas forcément ce ticket ni
 - Le résumé commence par le contexte (`context`) : comment ça marche aujourd'hui, ce qui pose problème, pour qui. Puis ce qu'on veut (`goal`), qui est concerné (`who`), le hors périmètre avec ses raisons.
 - Les specs restent courtes, mais compréhensibles seules, sans avoir lu le ticket.
 
+## Questions ouvertes
+
+L'utilisateur y répond depuis le panneau. Pour chaque question, propose 2 à 4 réponses (`options` : un libellé court et une phrase sur ce que ce choix implique), ta recommandation en premier avec « (recommandé) » dans son libellé ; il peut aussi répondre librement. Quand ses réponses arrivent (message « [ticket] Réponses… »), mets à jour les specs et le résumé, puis retire les questions tranchées de la liste.
+
 ## Choisir le ticket (tant que le panneau indique « ticket à choisir »)
 
 Cherche dans Jira les tickets assignés à l'utilisateur et pas terminés (JQL : `assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`). Propose-les avec un questionnaire (AskUserQuestion) : une question, les quatre plus récemment mis à jour en options (libellé : la clé ; description : le titre et le statut) ; l'utilisateur peut taper une autre clé dans « Autre ». S'il y en a davantage, cite les suivants (clé et titre) dans le texte de la question. Enregistre ensuite son choix avec `ticket_set_info` (clé, titre, lien du ticket). Si Jira n'est pas accessible, demande-lui simplement la clé.

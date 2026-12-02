@@ -31,7 +31,28 @@ export const TOOLS = [
         goal: { type: 'string', description: "Ce qu'on veut, en 2 à 4 phrases complètes : ce qui sera différent à la fin, concrètement, du point de vue de l'utilisateur." },
         who: { type: 'string', description: 'Qui est concerné : les utilisateurs (rôles), puis les services touchés, chacun avec une phrase sur son rôle dans le ticket.' },
         out_of_scope: { type: 'string', description: "Ce qui n'est pas demandé, avec pour chaque point la raison ou le ticket qui s'en occupe." },
-        open_questions: { type: 'array', items: { type: 'string' }, description: "La liste à jour des points flous à trancher avec l'utilisateur, chacun formulé comme une vraie question, avec les options possibles. L'utilisateur y répond depuis le panneau ; une question reprise à l'identique garde sa réponse, une question absente de la liste est retirée (une fois tranchée)." },
+        open_questions: {
+          type: 'array',
+          description: "La liste à jour des points flous à trancher avec l'utilisateur. Chaque question : une vraie question, et 2 à 4 réponses proposées (ta recommandation en premier, avec « (recommandé) » dans son libellé). L'utilisateur choisit une proposition ou répond librement depuis le panneau ; une question reprise à l'identique garde sa réponse, une question absente de la liste est retirée (une fois tranchée).",
+          items: {
+            type: 'object',
+            required: ['question'],
+            properties: {
+              question: { type: 'string' },
+              options: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['label'],
+                  properties: {
+                    label: { type: 'string', description: 'La réponse, en quelques mots.' },
+                    description: { type: 'string', description: 'Ce que ce choix implique, en une phrase.' },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     },
   },
