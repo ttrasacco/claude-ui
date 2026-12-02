@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import { AgentManager } from './lib/manager.js';
 import { loadPlugins } from './lib/plugins.js';
 import { ModeStore } from './lib/modes.js';
 import { TicketStore } from './lib/tickets.js';
+import { TOOLS as TICKET_TOOLS } from './mcp/ticket-tools.js';
 import { TemplateStore } from './lib/templates.js';
 import { voiceAvailability } from './lib/voice/availability.js';
 import { VoiceService } from './lib/voice/service.js';
@@ -57,16 +59,19 @@ const tickets = new TicketStore({
   onChange: (agentId, ticket) => bus.publish({ type: 'ticket', agentId, ticket }),
 });
 const ticketPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'ticket-mode.md'), 'utf8');
+// Le nom du serveur d'outils porte une empreinte de leurs descriptions : claude garde dans une session la
+// description d'un outil déjà chargé, même reprise ; un nouveau nom l'oblige à lire la nouvelle.
+const ticketServer = `ticket_${crypto.createHash('sha1').update(JSON.stringify(TICKET_TOOLS)).digest('hex').slice(0, 6)}`;
 // Une session ticket reçoit au lancement son serveur d'outils, ses consignes, et ces outils autorisés d'avance.
 manager.launchExtras = (agent) => {
   const ticket = tickets.get(agent.id);
   if (!ticket) return {};
   return {
-    systemPrompt: ticketPrompt.replace('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
-    allowedTools: ['mcp__ticket'],
+    systemPrompt: ticketPrompt.replaceAll('{{SERVER}}', ticketServer).replace('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
+    allowedTools: [`mcp__${ticketServer}`],
     mcpConfig: {
       mcpServers: {
-        ticket: {
+        [ticketServer]: {
           command: process.execPath,
           args: [path.join(ROOT, 'mcp', 'ticket-server.js')],
           env: { CLAUDE_UI_AGENT_ID: agent.id, CLAUDE_UI_PORT: String(config.port) },
