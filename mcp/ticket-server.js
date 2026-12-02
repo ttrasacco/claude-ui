@@ -16,6 +16,19 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'ticket_set_info',
+    description: "Le ticket suivi : clé (PROJ-123), titre et lien. À appeler quand le ticket est choisi (panneau « ticket à choisir »), ou pour compléter le titre et le lien lus dans Jira.",
+    inputSchema: {
+      type: 'object',
+      required: ['key'],
+      properties: {
+        key: { type: 'string', description: 'Clé Jira, ex. PROJ-123 (un lien Jira est aussi accepté).' },
+        title: { type: 'string' },
+        url: { type: 'string', description: 'Lien du ticket dans Jira.' },
+      },
+    },
+  },
+  {
     name: 'ticket_set_summary',
     description: "Résumé court et clarifié du fonctionnel attendu, affiché en haut du panneau. Chaque champ fourni remplace l'ancien.",
     inputSchema: {

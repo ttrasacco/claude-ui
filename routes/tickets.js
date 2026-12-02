@@ -25,6 +25,7 @@ export function ticketRoutes({ manager, tickets }) {
 
   const tools = {
     ticket_get: (id) => ({ text: JSON.stringify(tickets.get(id), null, 1) }),
+    ticket_set_info: (id, a) => ({ text: brief(tickets.setInfo(id, a)) }),
     ticket_set_summary: (id, a) => ({ text: brief(tickets.setSummary(id, a)) }),
     ticket_set_step: (id, a) => ({ text: brief(tickets.setStep(id, a)) }),
     ticket_set_repo: (id, a) => ({ text: brief(tickets.setRepo(id, a)) }),
@@ -44,7 +45,12 @@ export function ticketRoutes({ manager, tickets }) {
       const ticket = tickets.enable(agent.id, { key, title, url });
       // Les outils et les consignes du suivi sont donnés au lancement de claude : on le relance (même session).
       if (!wasTicket) agent.restartWhenIdle();
-      if (kickoff) {
+      if (!ticket.key) {
+        // Ticket à choisir : l'agent propose ceux qui sont assignés à l'utilisateur (voir les consignes du mode ticket).
+        agent.send('[ticket] Choisis avec moi le ticket à suivre : propose-moi les tickets Jira qui me sont assignés et pas terminés, '
+          + 'enregistre mon choix avec ticket_set_info'
+          + (kickoff ? ', puis enchaîne sur les étapes branch et essence.' : ', puis attends mes instructions.'), 'ticket');
+      } else if (kickoff) {
         agent.send(`[ticket] Cette session suit maintenant le ticket ${ticket.key}${ticket.url ? ` (${ticket.url})` : ''}. `
           + 'Commence par les étapes branch et essence : lis le ticket, crée les branches, puis remplis le panneau (résumé, specs, dépôts).', 'ticket');
       }

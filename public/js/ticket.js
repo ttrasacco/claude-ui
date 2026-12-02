@@ -58,7 +58,7 @@ function render() {
   panel.hidden = !has || collapsed;
   $('#ticket-toggle').hidden = !has;
   $('#ticket-toggle').setAttribute('aria-pressed', String(has && !collapsed));
-  if (has) $('#ticket-toggle-label').textContent = ticket.key;
+  if (has) $('#ticket-toggle-label').textContent = ticket.key || 'Ticket';
   $('#ticket-follow').hidden = has;
   $('#ticket-unfollow').hidden = !has;
   if (!has || collapsed) return;
@@ -71,7 +71,7 @@ function render() {
 
 function head() {
   const box = el('div', 'tk-head');
-  const key = ticket.url ? el('a', 'tk-key', ticket.key) : el('span', 'tk-key', ticket.key);
+  const key = ticket.url ? el('a', 'tk-key', ticket.key) : el('span', `tk-key${ticket.key ? '' : ' pending'}`, ticket.key || 'Ticket à choisir…');
   if (ticket.url) { key.href = ticket.url; key.target = '_blank'; key.rel = 'noopener'; }
   const close = el('button', 'tk-close', '⇥');
   close.type = 'button';
@@ -307,18 +307,27 @@ export function bindTicket() {
   $('#ticket-toggle').onclick = () => toggleCollapsed();
   const dialog = $('#ticket-dialog');
   const form = $('#ticket-form');
+  // Ticket : parmi les tickets assignés (l'agent les propose) ou par sa clé / son lien.
+  const setSource = (source) => {
+    form.querySelector('.source-assigned').hidden = source !== 'assigned';
+    form.querySelector('.source-key').hidden = source !== 'key';
+    form.elements.key.required = source === 'key';
+    if (source === 'key') form.elements.key.focus();
+  };
+  for (const radio of form.querySelectorAll('input[name="source"]')) radio.onchange = () => setSource(form.elements.source.value);
   $('#ticket-follow').onclick = () => {
     form.reset();
+    setSource('assigned');
     $('#ticket-error').textContent = '';
     dialog.showModal();
-    form.elements.key.focus();
   };
   $('#ticket-cancel').onclick = () => dialog.close();
   form.onsubmit = async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form));
+    const key = data.source === 'key' ? data.key : '';
     try {
-      ticket = await api('POST', `/api/agents/${state.current}/ticket`, { ...data, kickoff: !!data.kickoff });
+      ticket = await api('POST', `/api/agents/${state.current}/ticket`, { key, kickoff: !!data.kickoff });
       toggleCollapsed(false);
       dialog.close();
     } catch (err) {
@@ -326,7 +335,7 @@ export function bindTicket() {
     }
   };
   $('#ticket-unfollow').onclick = async () => {
-    if (!ticket || !confirm(`Arrêter le suivi de ${ticket.key} ? Le panneau et son contenu (specs, historique) seront supprimés ; la conversation est gardée.`)) return;
+    if (!ticket || !confirm(`Arrêter le suivi de ${ticket.key || 'ce ticket'} ? Le panneau et son contenu (specs, historique) seront supprimés ; la conversation est gardée.`)) return;
     await api('DELETE', `/api/agents/${state.current}/ticket`);
     ticket = null;
     render();

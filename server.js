@@ -62,7 +62,7 @@ manager.launchExtras = (agent) => {
   const ticket = tickets.get(agent.id);
   if (!ticket) return {};
   return {
-    systemPrompt: ticketPrompt.replace('{{KEY}}', ticket.key).replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
+    systemPrompt: ticketPrompt.replace('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
     allowedTools: ['mcp__ticket'],
     mcpConfig: {
       mcpServers: {
@@ -80,7 +80,7 @@ manager.agentInfo = (agent) => {
   const t = tickets.get(agent.id);
   if (!t) return {};
   const current = ['review', 'mr', 'dev', 'plan', 'essence', 'branch'].find((s) => t.steps[s]?.status !== 'todo') || 'branch';
-  return { ticket: { key: t.key, step: current, stepStatus: t.steps[current]?.status } };
+  return { ticket: { key: t.key || '', step: current, stepStatus: t.steps[current]?.status } };
 };
 
 const ttsWorker = new TTSWorker({ dir: path.join(ROOT, 'tts'), engine: config.voice.engine, voice: config.voice.voice });

@@ -140,7 +140,7 @@ function renderSub(li, a) {
   // Session ticket : la clé et l'étape en cours d'abord.
   if (a.ticket) {
     const label = { branch: 'branche', essence: 'essence', plan: 'plan', dev: 'dév', mr: 'MR', review: 'review' }[a.ticket.step] || a.ticket.step;
-    text = `${a.ticket.key} · ${label}${a.ticket.stepStatus === 'done' ? ' ✓' : a.ticket.stepStatus === 'blocked' ? ' !' : ''} · ${text}`;
+    text = `${a.ticket.key || 'ticket à choisir'} · ${label}${a.ticket.stepStatus === 'done' ? ' ✓' : a.ticket.stepStatus === 'blocked' ? ' !' : ''} · ${text}`;
   }
   sub.textContent = text;
   sub.className = `sub ${a.status}`;

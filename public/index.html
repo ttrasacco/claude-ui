@@ -202,9 +202,12 @@
     <form id="ticket-form" class="dialog-body">
       <h2>Suivre un ticket</h2>
       <p class="meta">La session garde sa conversation et reçoit en plus le panneau de suivi : étapes, résumé, specs par dépôt et MR, que l'agent tient à jour au fil du travail.</p>
-      <label>Clé du ticket <input name="key" required autocomplete="off" placeholder="PROJ-123"></label>
-      <label>Titre <input name="title" autocomplete="off" placeholder="facultatif : l'agent peut le récupérer dans Jira"></label>
-      <label>Lien <input name="url" autocomplete="off" placeholder="facultatif : https://…/browse/PROJ-123"></label>
+      <div class="segmented ticket-source" role="radiogroup" aria-label="Quel ticket">
+        <label><input type="radio" name="source" value="assigned" checked> Parmi mes tickets</label>
+        <label><input type="radio" name="source" value="key"> Clé ou lien</label>
+      </div>
+      <p class="meta source-assigned">L'agent cherche dans Jira les tickets qui te sont assignés et te les propose dans un questionnaire (une autre clé reste possible).</p>
+      <label class="source-key" hidden>Clé ou lien du ticket <input name="key" autocomplete="off" placeholder="PROJ-123, ou https://…/browse/PROJ-123"></label>
       <label class="check"><input type="checkbox" name="kickoff" checked> Lancer tout de suite la lecture du ticket et la création des branches</label>
       <p id="ticket-error" class="error"></p>
       <footer>

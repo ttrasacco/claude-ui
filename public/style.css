@@ -941,3 +941,7 @@ a.tk-key:hover { text-decoration: underline; }
 .tk-ci.success { color: var(--ok); } .tk-ci.failed { color: var(--err); } .tk-ci.running, .tk-ci.pending { color: var(--busy); }
 label.check { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: 13px !important; color: var(--text) !important; }
 label.check input { width: auto; }
+
+.tk-key.pending { color: var(--muted); font-family: inherit; font-weight: 500; font-style: italic; }
+#ticket-form .segmented label { flex: 1; flex-direction: row; align-items: center; justify-content: center; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); }
+#ticket-form .segmented label:has(input:checked) { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
