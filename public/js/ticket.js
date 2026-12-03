@@ -66,6 +66,15 @@ export async function loadTicket(agentId) {
 }
 
 // ---------- Fils à résoudre des MR (GitLab) ----------
+/** Fils ouverts sur l'ensemble des MR du ticket : { open, detail } ; null tant que GitLab n'a pas répondu. */
+function reviewThreads() {
+  if (threads.agentId !== state.current) return null;
+  const entries = Object.entries(threads.byRepo).filter(([, v]) => v && !v.error);
+  if (!entries.length) return null;
+  const open = entries.reduce((n, [, v]) => n + v.open, 0);
+  const detail = entries.filter(([, v]) => v.open).map(([repo, v]) => `${repo} ${v.open}`).join(', ');
+  return { open, detail };
+}
 // Relus à l'ouverture du panneau, après chaque changement du ticket (au plus toutes les 5 s) et toutes les minutes.
 const threads = { agentId: null, byRepo: {} };
 let threadsTimer = 0;
@@ -170,18 +179,34 @@ function steps() {
     const shown = shownStatus(s);
     if (shown !== 'waiting' && shown !== 'blocked') continue;
     const line = el('div', `tk-next ${shown}`);
-    line.append(el('span', 'tk-next-label', `${label} · ${STEP_STATE[shown]}`), el('span', 'tk-next-text', shownNote(s) || (shown === 'blocked' ? 'voir le chat' : '')));
-    // Retours de review en attente : l'utilisateur y a répondu dans les MR, l'agent les développe (dev puis review).
-    if (id === 'review' && s.status === 'waiting') {
-      const go = el('button', 'primary', 'Développer les retours');
-      go.type = 'button';
-      go.title = 'Après avoir répondu aux fils de review dans les MR : l’agent corrige les points validés (étape Dév relancée), puis relance la review';
-      go.onclick = async () => {
-        go.disabled = true;
-        try { await api('POST', `/api/agents/${state.current}/ticket/review/apply`, {}); } catch (err) { alert(err.message); go.disabled = false; }
+    let text = shownNote(s) || (shown === 'blocked' ? 'voir le chat' : '');
+    const action = (label2, title, onclick) => {
+      const b = el('button', 'primary', label2);
+      b.type = 'button';
+      b.title = title;
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await onclick(); } catch (err) { alert(err.message); b.disabled = false; }
       };
-      line.append(go);
+      return b;
+    };
+    let button = null;
+    // Review en attente : le texte vient des fils à résoudre des MR, lus dans GitLab (pas de la note de l'agent).
+    if (id === 'review' && s.status === 'waiting') {
+      const counts = reviewThreads();
+      if (counts && counts.open) {
+        text = `${counts.open} fil${counts.open > 1 ? 's' : ''} à résoudre dans les MR (${counts.detail})`;
+      } else if (counts) {
+        text = 'Plus aucun fil à résoudre dans les MR.';
+      }
+      button = counts && !counts.open
+        ? action('Relancer la review', 'Relancer la review du ticket (elle poste ses retours en fils à résoudre sur les MR)',
+          () => api('POST', `/api/agents/${state.current}/ticket/steps/review`, {}))
+        : action('Développer les retours', 'Après avoir répondu aux fils de review dans les MR : l’agent corrige les points validés (étape Dév relancée), puis relance la review',
+          () => api('POST', `/api/agents/${state.current}/ticket/review/apply`, {}));
     }
+    line.append(el('span', 'tk-next-label', `${label} · ${STEP_STATE[shown]}`), el('span', 'tk-next-text', text));
+    if (button) line.append(button);
     box.append(line);
   }
   return box;
