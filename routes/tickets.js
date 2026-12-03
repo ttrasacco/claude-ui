@@ -5,7 +5,7 @@ import { parseKey } from '../lib/tickets.js';
 const body = (c) => c.req.json().catch(() => ({}));
 
 // Ce que chaque étape doit produire (repris dans le message envoyé à l'agent quand on la lance ou relance).
-const STEP_GOALS = {
+export const STEP_GOALS = {
   branch: 'crée ou vérifie la branche du ticket dans chaque dépôt concerné, et déclare-les dans le panneau.',
   essence: 'relis le ticket (description, commentaires, liens) et réécris le résumé et les specs du panneau.',
   plan: 'propose un plan d’exécution qui cite les specs couvertes, et renseigne la couverture prévue par dépôt ; attends mon accord.',

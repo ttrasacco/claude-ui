@@ -23,7 +23,7 @@ import { agentRoutes } from './routes/agents.js';
 import { eventsHandler } from './routes/events.js';
 import { modeRoutes } from './routes/modes.js';
 import { templateRoutes } from './routes/templates.js';
-import { ticketRoutes } from './routes/tickets.js';
+import { STEP_GOALS, ticketRoutes } from './routes/tickets.js';
 import { voiceRoutes } from './routes/voice.js';
 import { status as oralStatus } from './scripts/oral.js';
 
@@ -92,6 +92,31 @@ manager.launchExtras = (agent) => {
     },
   };
 };
+// Enchaînement des étapes, comme une pipeline : quand l'agent termine une étape pendant son tour puis rend la main
+// sans avoir commencé la suivante (ni rien laissé en attente de l'utilisateur), on la lui lance. Pas après une
+// interruption, ni si un message attend déjà ; une seule relance par étape.
+const STEP_ORDER = ['branch', 'essence', 'plan', 'dev', 'mr', 'review'];
+const turnStart = new Map(); // agent -> début du tour en cours
+const autoSent = new Map(); // agent -> dernière étape lancée automatiquement
+manager.on('event', (evt) => {
+  if (evt.type !== 'status') return;
+  if (evt.status === 'busy') { if (!turnStart.has(evt.agentId)) turnStart.set(evt.agentId, Date.now()); return; }
+  if (evt.status !== 'idle') return;
+  const started = turnStart.get(evt.agentId);
+  turnStart.delete(evt.agentId);
+  if (!started) return; // pas de tour (démarrage, relance du process) : rien à enchaîner
+  const agent = manager.get(evt.agentId);
+  const t = tickets.get(evt.agentId);
+  if (!agent || !t || agent.interrupted || agent.queue?.length) return;
+  const steps = STEP_ORDER.map((s) => [s, t.steps[s] || { status: 'todo' }]);
+  if (steps.some(([, s]) => ['doing', 'waiting', 'blocked'].includes(s.status))) return;
+  const i = steps.findLastIndex(([, s]) => s.status === 'done');
+  const next = steps[i + 1];
+  if (i < 0 || !next || next[1].status !== 'todo' || Date.parse(steps[i][1].at || 0) < started) return;
+  if (autoSent.get(evt.agentId) === next[0]) return;
+  autoSent.set(evt.agentId, next[0]);
+  agent.send(`[ticket] L'étape ${steps[i][0]} est faite : enchaîne sans attendre sur l'étape ${next[0]} : ${STEP_GOALS[next[0]]}`, 'ticket');
+});
 // Liste des agents : la clé du ticket suivi et l'étape en cours (barre latérale).
 manager.agentInfo = (agent) => {
   const t = tickets.get(agent.id);

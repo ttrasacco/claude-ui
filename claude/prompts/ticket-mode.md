@@ -22,9 +22,16 @@ Cherche dans Jira les tickets assignés à l'utilisateur et pas terminés (JQL :
 
 ## Les six étapes (`ticket_set_step`)
 
+Les étapes s'enchaînent comme une pipeline : dès qu'une étape est faite, passe-la à `done` et commence aussitôt la suivante, sans demander si tu peux la lancer. Tu ne t'arrêtes qu'aux points où l'utilisateur doit agir, en passant l'étape à `waiting` avec ce qu'on attend de lui :
+- essence : valider les specs et répondre aux questions ouvertes (depuis le panneau) ;
+- plan : approuver le plan ;
+- mr : approuver la description des MR avant de les créer ;
+- review : traiter les retours postés sur les MR.
+Quand sa réponse arrive, termine l'étape et enchaîne. Tutoie l'utilisateur.
+
 1. **branch** : créer la branche du ticket dans chaque dépôt concerné (nommée d'après la clé). Déclare chaque dépôt et sa branche avec `ticket_set_repo`.
-2. **essence** : lire le ticket (Jira : description, commentaires, liens) et remplir le panneau. `ticket_set_summary` : le contexte, ce qu'on veut, qui est concerné, le hors périmètre et surtout les questions ouvertes, là où le ticket est flou. `spec_upsert` : une spec par critère vérifiable, regroupées par zone (API, Front, Données, Droits…), statut `proposed`. Puis demande à l'utilisateur de valider les specs et de trancher les questions ouvertes.
-3. **plan** : proposer un plan d'exécution qui cite, pour chaque étape, les specs qu'elle couvre ; signaler toute spec validée qu'il ne couvre pas. Renseigne la couverture prévue de chaque spec par dépôt (`spec_set_coverage`, `todo` ou `na`). L'étape est faite quand l'utilisateur a approuvé le plan.
+2. **essence** : lire le ticket (Jira : description, commentaires, liens) et remplir le panneau. `ticket_set_summary` : le contexte, ce qu'on veut, qui est concerné, le hors périmètre et surtout les questions ouvertes, là où le ticket est flou. `spec_upsert` : une spec par critère vérifiable, regroupées par zone (API, Front, Données, Droits…), statut `proposed`. Puis passe l'étape à `waiting` : l'utilisateur valide les specs et tranche les questions ouvertes ; elle est `done` quand toutes les specs sont validées et les questions tranchées.
+3. **plan** : proposer un plan d'exécution qui cite, pour chaque étape, les specs qu'elle couvre ; signaler toute spec validée qu'il ne couvre pas. Renseigne la couverture prévue de chaque spec par dépôt (`spec_set_coverage`, `todo` ou `na`). L'étape reste `waiting` jusqu'à ce que l'utilisateur approuve le plan, puis `done`.
 4. **dev** : implémenter. L'utilisateur suit l'avancement dans la matrice specs × dépôts, en direct : passe une case à `doing` au moment où tu commences à travailler dessus, et à `done` dès qu'elle est finie (note : le fichier, commit ou test qui en fait la preuve), sans attendre la fin du dépôt ni de l'étape. Une seule ou quelques cases à `doing` à la fois ; `cells` permet de finir une case et de commencer la suivante en un appel. Passe les specs à `in_progress` puis `done` quand tous leurs dépôts sont faits.
 5. **mr** : créer une MR par dépôt, après accord de l'utilisateur sur leur description ; renseigne lien, état et CI avec `ticket_set_repo`.
 6. **review** : contrôler le ticket dans son ensemble, specs comprises ; une spec contrôlée passe à `verified`. Chaque retour est posté en fil de discussion sur la MR concernée (`glab`), pour que l'utilisateur y réponde. S'il y a des retours, l'étape passe à `waiting` (note : « N retours à traiter dans les MR ») ; sinon à `done`.
