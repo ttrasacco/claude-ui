@@ -75,12 +75,16 @@ const ticketServer = `ticket_${crypto.createHash('sha1').update(JSON.stringify(T
 const ATLASSIAN_READ = ['getJiraIssue', 'searchJiraIssuesUsingJql', 'listJiraIssueComments', 'getAccessibleAtlassianResources',
   'atlassianUserInfo', 'getConfluenceContent', 'searchConfluence', 'search', 'discover', 'executeRead', 'getGraphContext', 'getGraphObject']
   .map((t) => `mcp__claude_ai_Atlassian_MCP__${t}`);
+// GitLab (serveur MCP « gitlab » du dépôt) : ce dont la pipeline du ticket a besoin, sans demande à chaque fois —
+// lire, créer la branche, créer ou mettre à jour la MR, poster les retours de review et y répondre (fils de la MR).
+const GITLAB_TICKET = ['get_*', 'list_*', 'search', 'search_labels', 'semantic_search', 'add_branch', 'save_merge_request', 'save_note']
+  .map((t) => `mcp__gitlab__${t}`);
 manager.launchExtras = (agent) => {
   const ticket = tickets.get(agent.id);
   if (!ticket) return {};
   return {
     systemPrompt: ticketPrompt.replaceAll('{{SERVER}}', ticketServer).replace('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
-    allowedTools: [`mcp__${ticketServer}`, ...ATLASSIAN_READ],
+    allowedTools: [`mcp__${ticketServer}`, ...ATLASSIAN_READ, ...GITLAB_TICKET],
     mcpConfig: {
       mcpServers: {
         [ticketServer]: {
