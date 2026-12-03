@@ -128,7 +128,7 @@ export function ticketRoutes({ manager, tickets, jira }) {
       const note = String(instruction || '').trim();
       agent.send('[ticket] Développe les retours de la review. Dans chaque MR, relis les fils de discussion de la review et les réponses que j’y ai faites. '
         + 'Corrige les points que j’ai validés ; pour ceux que j’ai refusés ou discutés, réponds dans le fil sans corriger. '
-        + 'Pousse les corrections, résous les fils traités, mets à jour la couverture des specs, passe dev à done, '
+        + 'Pousse les corrections, résous les fils traités, mets à jour la couverture des specs et le nombre de retours restants de chaque MR (review_pending), passe dev à done, '
         + 'puis relance la review (ce qui a changé et les fils encore ouverts) et mets-la à jour comme d’habitude.'
         + (note ? ` Consigne de l'utilisateur : ${note}` : ''), 'ticket');
       return c.json(tickets.get(agent.id));

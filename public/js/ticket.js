@@ -547,6 +547,12 @@ function mrs() {
       status.append(el('span', 'tk-mr-state none', 'pas de MR'));
     }
     li.append(status);
+    // Retours de review sur cette MR : combien restent à traiter (tenu à jour par l'agent).
+    if (r.review) {
+      const n = r.review.pending;
+      li.append(el('span', `tk-mr-review ${n ? 'pending' : 'clear'}`,
+        n ? `${n} retour${n > 1 ? 's' : ''} de review en attente` : 'aucun retour de review en attente'));
+    }
     ul.append(li);
   }
   sec.append(ul);
