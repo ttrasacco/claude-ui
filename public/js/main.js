@@ -10,7 +10,7 @@ import { $, isNarrow } from './dom.js';
 import { state } from './state.js';
 import { bindTemplates } from './templates.js';
 import { bindVoice, onVoiceEvent, refreshVoice, onVoiceProgress } from './voice.js';
-import { bindTicket, onTicketEvent } from './ticket.js';
+import { bindTicket, onAgentStatus, onTicketEvent } from './ticket.js';
 import { bindLayout } from './layout.js';
 import { bindTicketStart, onJiraAssigned } from './ticket-start.js';
 
@@ -31,7 +31,10 @@ function connectEvents() {
     else if (evt.type === 'ticket') { onTicketEvent(evt); refreshTicketsSoon(); }
     else if (evt.type === 'jira-assigned') onJiraAssigned(evt);
     else if (evt.type === 'voice-progress') onVoiceProgress(evt);
-    else onAgentEvent(evt);
+    else {
+      onAgentEvent(evt);
+      if (evt.type === 'status') onAgentStatus(evt);
+    }
   };
   // Sur mobile la connexion coupe dès que l'app passe en arrière-plan : au retour on resynchronise.
   let first = true;

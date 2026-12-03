@@ -11,7 +11,8 @@ const STEP_GOALS = {
   plan: 'propose un plan d’exécution qui cite les specs couvertes, et renseigne la couverture prévue par dépôt ; attends mon accord.',
   dev: 'implémente ce qui reste à faire, en mettant à jour la couverture des specs au fil de l’eau.',
   mr: 'prépare ou mets à jour les MR de chaque dépôt ; montre-moi leur description avant de les créer.',
-  review: 'contrôle le ticket dans son ensemble : chaque spec sur l’ensemble des dépôts, les contrats entre dépôts et l’ordre de déploiement.',
+  review: 'contrôle le ticket dans son ensemble : chaque spec sur l’ensemble des dépôts, les contrats entre dépôts et l’ordre de déploiement. '
+    + 'Poste chaque retour en fil de discussion sur la MR concernée ; s’il y en a, passe review à waiting (« N retours à traiter dans les MR »), sinon à done.',
 };
 
 /**
@@ -114,6 +115,22 @@ export function ticketRoutes({ manager, tickets, jira }) {
       tickets.setStep(agent.id, { step, status: 'doing', note: again ? 'relancée depuis le panneau' : 'lancée depuis le panneau' });
       const note = String(instruction || '').trim();
       agent.send(`[ticket] ${again ? 'Relance' : 'Lance'} l'étape ${step} : ${STEP_GOALS[step]}${note ? ` Consigne de l'utilisateur : ${note}` : ''}`, 'ticket');
+      return c.json(tickets.get(agent.id));
+    })
+    // « Développer les retours de la review » : comme relancer le job dev d'une pipeline, puis la review.
+    // L'utilisateur a répondu aux fils de review dans les MR ; l'agent corrige ce qu'il a validé.
+    .post('/agents/:id/ticket/review/apply', async (c) => {
+      const agent = agentOr404(c);
+      const { instruction } = await body(c);
+      if (!tickets.get(agent.id)) throw new HTTPException(404, { message: 'cette session ne suit pas de ticket' });
+      tickets.setStep(agent.id, { step: 'dev', status: 'doing', note: 'corrections des retours de review' });
+      tickets.setStep(agent.id, { step: 'review', status: 'todo', note: 'à relancer après les corrections' });
+      const note = String(instruction || '').trim();
+      agent.send('[ticket] Développe les retours de la review. Dans chaque MR, relis les fils de discussion de la review et les réponses que j’y ai faites. '
+        + 'Corrige les points que j’ai validés ; pour ceux que j’ai refusés ou discutés, réponds dans le fil sans corriger. '
+        + 'Pousse les corrections, résous les fils traités, mets à jour la couverture des specs, passe dev à done, '
+        + 'puis relance la review (ce qui a changé et les fils encore ouverts) et mets-la à jour comme d’habitude.'
+        + (note ? ` Consigne de l'utilisateur : ${note}` : ''), 'ticket');
       return c.json(tickets.get(agent.id));
     })
     // Réponses aux questions ouvertes, envoyées d'un coup à l'agent.

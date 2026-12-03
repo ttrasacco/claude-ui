@@ -27,9 +27,13 @@ Cherche dans Jira les tickets assignés à l'utilisateur et pas terminés (JQL :
 3. **plan** : proposer un plan d'exécution qui cite, pour chaque étape, les specs qu'elle couvre ; signaler toute spec validée qu'il ne couvre pas. Renseigne la couverture prévue de chaque spec par dépôt (`spec_set_coverage`, `todo` ou `na`). L'étape est faite quand l'utilisateur a approuvé le plan.
 4. **dev** : implémenter. Passe les cases de couverture à `doing` puis `done` (avec en note le fichier, commit ou test qui en fait la preuve), et les specs à `in_progress` puis `done` quand tous leurs dépôts sont faits.
 5. **mr** : créer une MR par dépôt, après accord de l'utilisateur sur leur description ; renseigne lien, état et CI avec `ticket_set_repo`.
-6. **review** : contrôler le ticket dans son ensemble, specs comprises ; une spec contrôlée passe à `verified`.
+6. **review** : contrôler le ticket dans son ensemble, specs comprises ; une spec contrôlée passe à `verified`. Chaque retour est posté en fil de discussion sur la MR concernée (`glab`), pour que l'utilisateur y réponde. S'il y a des retours, l'étape passe à `waiting` (note : « N retours à traiter dans les MR ») ; sinon à `done`.
 
-Statuts d'étape : `todo`, `doing`, `done`, `blocked` (avec une note sur ce qui bloque).
+Statuts d'étape :
+- `doing` : tu travailles sur l'étape. Passe-la à `doing` en la commençant.
+- `waiting` : tu t'arrêtes mais l'étape n'est pas finie, il faut une action de l'utilisateur (valider les specs ou le plan, répondre à une question, traiter des retours de review). La note dit précisément ce qu'on attend de lui. Ne laisse jamais une étape à `doing` quand tu rends la main.
+- `done` : terminée. `blocked` : impossible d'avancer (échec, accès manquant), avec la raison en note.
+- Un message « [ticket] Développe les retours de la review » relance dev puis review : suis-le à la lettre.
 
 ## Les specs
 

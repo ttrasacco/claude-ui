@@ -64,8 +64,13 @@ export const TOOLS = [
       required: ['step', 'status'],
       properties: {
         step: STEP,
-        status: { type: 'string', enum: ['todo', 'doing', 'done', 'blocked'] },
-        note: { type: 'string', description: 'Une ligne de contexte (ex. ce qui bloque).' },
+        status: {
+          type: 'string',
+          enum: ['todo', 'doing', 'waiting', 'done', 'blocked'],
+          description: "doing : tu travailles dessus. waiting : tu t'arrêtes mais l'étape n'est pas finie, il faut une action de l'utilisateur "
+            + '(valider, répondre, traiter des retours de review) : dis laquelle dans note. done : terminée. blocked : impossible d’avancer (échec, accès manquant).',
+        },
+        note: { type: 'string', description: "Une ligne pour l'utilisateur : ce qu'on attend de lui (waiting), ce qui bloque (blocked), ou le résultat." },
       },
     },
   },

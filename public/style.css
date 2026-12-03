@@ -9,6 +9,7 @@
   --code: #f5f3ef;
   --ok: #3a9a5b;
   --busy: #d9a42b;
+  --run: #4a8fe0; /* étape sur laquelle l'agent travaille */
   --err: #c0392b;
   /* Échelle d'arrondis : petits contrôles, blocs et champs, bulles et cartes */
   --r-sm: 8px;
@@ -881,7 +882,9 @@ a.tk-key:hover { text-decoration: underline; }
 .tk-step-head { font-size: 13px; font-weight: 600; }
 .tk-step-note { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 .tk-step .ic { font-size: 13px; }
-.tk-step.doing { color: var(--busy); border-color: color-mix(in srgb, var(--busy) 45%, var(--border)); }
+.tk-step.doing { color: var(--run); border-color: color-mix(in srgb, var(--run) 55%, var(--border)); background: color-mix(in srgb, var(--run) 8%, transparent); }
+.tk-step.doing .ic { display: inline-block; animation: ts-spin 1.2s linear infinite; }
+.tk-step.waiting { color: var(--busy); border-color: color-mix(in srgb, var(--busy) 55%, var(--border)); background: color-mix(in srgb, var(--busy) 8%, transparent); }
 .tk-step.done { color: var(--ok); }
 .tk-step.blocked { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, var(--border)); }
 
@@ -1047,3 +1050,12 @@ aside header { gap: 8px; }
 .ts-title.muted { color: var(--muted); }
 .ts-note { margin: 4px 6px 6px; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .ts-note.error { color: var(--err); }
+
+/* Sous la pipeline : ce qu'on attend de l'utilisateur */
+.tk-next { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: var(--r-sm); font-size: 12.5px;
+  border: 1px solid color-mix(in srgb, var(--busy) 40%, var(--border)); background: color-mix(in srgb, var(--busy) 7%, transparent); }
+.tk-next.blocked { border-color: color-mix(in srgb, var(--err) 45%, var(--border)); background: color-mix(in srgb, var(--err) 7%, transparent); }
+.tk-next-label { font-weight: 600; color: var(--busy); white-space: nowrap; }
+.tk-next.blocked .tk-next-label { color: var(--err); }
+.tk-next-text { flex: 1; min-width: 12em; }
+.tk-next button { height: 26px; font-size: 12px; padding: 0 10px; }

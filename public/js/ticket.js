@@ -15,7 +15,21 @@ let openSpec = null; // spec dépliée
 const STEPS = [
   ['branch', 'Branche'], ['essence', 'Essence'], ['plan', 'Plan'], ['dev', 'Dév'], ['mr', 'MR'], ['review', 'Review'],
 ];
-const STEP_ICON = { todo: '○', doing: '◐', done: '●', blocked: '!' };
+const STEP_ICON = { todo: '○', doing: '◌', waiting: '◐', done: '●', blocked: '!' };
+
+/**
+ * État affiché d'une étape. « doing » ne veut dire « en cours » que si l'agent travaille vraiment :
+ * s'il attend une réponse (questionnaire, autorisation) ou s'est arrêté, l'étape attend l'utilisateur.
+ */
+function shownStatus(s) {
+  if (s.status !== 'doing') return s.status;
+  const status = currentAgent()?.status;
+  return status === 'busy' || status === 'starting' ? 'doing' : 'waiting';
+}
+function shownNote(s) {
+  if (s.status !== 'doing' || shownStatus(s) === 'doing') return s.note || '';
+  return currentAgent()?.status === 'waiting' ? 'L’agent attend ta réponse dans le chat.' : 'L’agent s’est arrêté avant la fin de l’étape : regarde le chat.';
+}
 const SPEC = {
   proposed: ['?', 'à valider'], validated: ['✓', 'validée'], modified: ['✎', 'modifiée, à revalider'],
   in_progress: ['◐', 'en cours'], done: ['●', 'faite'], verified: ['✔', 'vérifiée'], dropped: ['✕', 'abandonnée'],
@@ -43,6 +57,11 @@ export async function loadTicket(agentId) {
     const t = await api('GET', `/api/agents/${agentId}/ticket`);
     if (state.current === agentId) { ticket = t; render(); }
   } catch {}
+}
+
+/** L'agent affiché change d'état (travaille, attend, s'arrête) : l'état affiché des étapes en dépend. */
+export function onAgentStatus(evt) {
+  if (evt.agentId === state.current && ticket) render();
 }
 
 /** Changement en direct (outil de l'agent, action depuis le panneau, autre onglet). */
@@ -91,7 +110,7 @@ function head() {
   return box;
 }
 
-const STEP_STATE = { todo: 'à faire', doing: 'en cours', done: 'faite', blocked: 'bloquée' };
+const STEP_STATE = { todo: 'à faire', doing: 'l’agent travaille', waiting: 'attend ton retour', done: 'faite', blocked: 'bloquée' };
 let openStep = null; // étape dont la fiche est ouverte
 
 function steps() {
@@ -100,10 +119,12 @@ function steps() {
   for (const [id, label] of STEPS) {
     const s = ticket.steps?.[id] || { status: 'todo' };
     const li = el('li');
-    const b = el('button', `tk-step ${s.status}${openStep === id ? ' open' : ''}`);
+    const shown = shownStatus(s);
+    const note = shownNote(s);
+    const b = el('button', `tk-step ${shown}${openStep === id ? ' open' : ''}`);
     b.type = 'button';
-    b.append(el('span', 'ic', STEP_ICON[s.status] || '○'), el('span', null, label));
-    b.title = `${label} : ${STEP_STATE[s.status] || s.status}${s.note ? ` — ${s.note}` : ''} (cliquer pour lancer ou relancer)`;
+    b.append(el('span', 'ic', STEP_ICON[shown] || '○'), el('span', null, label));
+    b.title = `${label} : ${STEP_STATE[shown] || shown}${note ? ` — ${note}` : ''} (cliquer pour lancer ou relancer)`;
     b.setAttribute('aria-expanded', String(openStep === id));
     b.onclick = () => {
       openStep = openStep === id ? null : id;
@@ -114,6 +135,26 @@ function steps() {
     ol.append(li);
   }
   box.append(ol);
+  // Ce qu'on attend de l'utilisateur, sans ouvrir les étapes : une ligne par étape en attente ou bloquée.
+  for (const [id, label] of STEPS) {
+    const s = ticket.steps?.[id] || { status: 'todo' };
+    const shown = shownStatus(s);
+    if (shown !== 'waiting' && shown !== 'blocked') continue;
+    const line = el('div', `tk-next ${shown}`);
+    line.append(el('span', 'tk-next-label', `${label} · ${STEP_STATE[shown]}`), el('span', 'tk-next-text', shownNote(s) || (shown === 'blocked' ? 'voir le chat' : '')));
+    // Retours de review en attente : l'utilisateur y a répondu dans les MR, l'agent les développe (dev puis review).
+    if (id === 'review' && s.status === 'waiting') {
+      const go = el('button', 'primary', 'Développer les retours');
+      go.type = 'button';
+      go.title = 'Après avoir répondu aux fils de review dans les MR : l’agent corrige les points validés (étape Dév relancée), puis relance la review';
+      go.onclick = async () => {
+        go.disabled = true;
+        try { await api('POST', `/api/agents/${state.current}/ticket/review/apply`, {}); } catch (err) { alert(err.message); go.disabled = false; }
+      };
+      line.append(go);
+    }
+    box.append(line);
+  }
   return box;
 }
 
@@ -123,8 +164,8 @@ function stepCard(id) {
   const label = STEPS.find(([k]) => k === id)[1];
   const card = el('div', 'tk-step-card');
   const when = s.at ? ` · ${new Date(s.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
-  card.append(el('div', 'tk-step-head', `${label} — ${STEP_STATE[s.status] || s.status}${when}`));
-  if (s.note) card.append(el('p', 'tk-step-note', s.note));
+  card.append(el('div', 'tk-step-head', `${label} — ${STEP_STATE[shownStatus(s)] || s.status}${when}`));
+  if (shownNote(s)) card.append(el('p', 'tk-step-note', shownNote(s)));
   const instruction = el('textarea', 'tk-comment');
   instruction.rows = 2;
   keepDraft(instruction, `step:${id}`);
