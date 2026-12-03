@@ -125,13 +125,68 @@ function render() {
   const focus = active?.dataset.focusKey ? { key: active.dataset.focusKey, start: active.selectionStart, end: active.selectionEnd } : null;
   // L'en-tête et la pipeline restent visibles en haut du panneau quand on fait défiler le reste.
   const top = el('div', 'tk-top');
-  top.append(head(), steps());
-  panel.replaceChildren(top, ...(openStep ? [stepCard(openStep)] : []), summary(), specs(), mrs());
-  panel.scrollTop = scroll;
+  const tab = currentTab();
+  top.append(head(), steps(), tabs(tab));
+  const content = { summary, specs, mrs }[tab]();
+  panel.replaceChildren(top, ...(openStep ? [stepCard(openStep)] : []), content);
+  panel.scrollTop = tab === lastTab ? scroll : 0;
+  lastTab = tab;
   if (focus) {
     const again = panel.querySelector(`[data-focus-key="${CSS.escape(focus.key)}"]`);
     if (again) { again.focus({ preventScroll: true }); again.setSelectionRange?.(focus.start, focus.end); }
   }
+}
+
+// ---------- Onglets sous la pipeline : Résumé, Specs, Dépôts et MR ----------
+// L'onglet choisi est gardé par session ; chaque onglet signale ce qui attend l'utilisateur (pastille).
+
+const TABS = [['summary', 'Résumé'], ['specs', 'Specs'], ['mrs', 'Dépôts et MR']];
+const tabKey = () => `ticket-tab:${state.current}`;
+let lastTab = null;
+function currentTab() {
+  let t = null;
+  try { t = localStorage.getItem(tabKey()); } catch {}
+  return TABS.some(([id]) => id === t) ? t : 'summary';
+}
+function setTab(id) {
+  try { localStorage.setItem(tabKey(), id); } catch {}
+  render();
+}
+
+function tabs(active) {
+  const openQuestions = (ticket.summary?.questions || []).filter((q) => typeof q === 'string' || q.status !== 'answered').length;
+  const toValidate = (ticket.specs || []).filter((x) => x.status === 'proposed' || x.status === 'modified').length;
+  const threadsOpen = reviewThreads()?.open || 0;
+  const badges = {
+    summary: openQuestions && [openQuestions, `${openQuestions} question${openQuestions > 1 ? 's' : ''} ouverte${openQuestions > 1 ? 's' : ''}`],
+    specs: toValidate && [toValidate, `${toValidate} spec${toValidate > 1 ? 's' : ''} à valider`],
+    mrs: threadsOpen && [threadsOpen, `${threadsOpen} fil${threadsOpen > 1 ? 's' : ''} à résoudre dans les MR`],
+  };
+  const bar = el('div', 'tk-tabs');
+  bar.setAttribute('role', 'tablist');
+  for (const [id, label] of TABS) {
+    const b = el('button', `tk-tab${id === active ? ' active' : ''}`);
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(id === active));
+    b.append(el('span', null, label));
+    if (badges[id]) {
+      const badge = el('span', 'tk-tab-badge', String(badges[id][0]));
+      badge.title = badges[id][1];
+      b.append(badge);
+    }
+    b.onclick = () => setTab(id);
+    bar.append(b);
+  }
+  // ← → pour passer d'un onglet à l'autre
+  bar.onkeydown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const i = TABS.findIndex(([id]) => id === active);
+    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length][0];
+    setTab(next);
+    requestAnimationFrame(() => panel.querySelector('.tk-tab.active')?.focus());
+  };
+  return bar;
 }
 
 // ---------- En-tête et étapes ----------
