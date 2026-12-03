@@ -78,7 +78,8 @@ export function renderEvent(evt) {
         tool.classList.remove('pending');
         if (evt.isError) tool.classList.add('error');
         const group = tool.closest('.tool-group');
-        if (group) updateToolGroup(group);
+        if (group && evt.isError) splitAtError(group, tool);
+        else if (group) updateToolGroup(group);
         return;
       }
       el = pre;
@@ -144,21 +145,52 @@ const toolName = (name) => name.replace(/^mcp__([^_]+(?:_[^_]+)*?)__/, '$1 · ')
 
 function addToToolGroup(log, tool) {
   const last = log.lastElementChild;
-  if (last?.classList.contains('tool-group')) {
+  // Un groupe coupé par un échec reste tel quel ; un outil en échec reste seul (voir splitAtError).
+  if (last?.classList.contains('tool-group') && !last.classList.contains('sealed')) {
     last.querySelector('.tool-items').append(tool);
     updateToolGroup(last);
     return true;
   }
-  if (last?.classList.contains('tool') && last.tagName === 'DETAILS') {
-    const group = document.createElement('details');
-    group.className = 'tool-group';
-    group.innerHTML = '<summary><span class="count"></span><span class="kinds"></span><span class="state"></span></summary><div class="tool-items"></div>';
+  if (last?.classList.contains('tool') && last.tagName === 'DETAILS' && !last.classList.contains('error')) {
+    const group = makeToolGroup();
     last.replaceWith(group);
     group.querySelector('.tool-items').append(last, tool);
     updateToolGroup(group);
     return true;
   }
   return false;
+}
+
+function makeToolGroup() {
+  const group = document.createElement('details');
+  group.className = 'tool-group';
+  group.innerHTML = '<summary><span class="count"></span><span class="kinds"></span><span class="state"></span></summary><div class="tool-items"></div>';
+  return group;
+}
+
+/** Des outils à la suite : un groupe s'ils sont plusieurs, l'outil seul sinon. */
+function toolRun(tools, { sealed = false } = {}) {
+  if (tools.length === 1) return tools[0];
+  const group = makeToolGroup();
+  if (sealed) group.classList.add('sealed');
+  group.querySelector('.tool-items').append(...tools);
+  updateToolGroup(group);
+  return group;
+}
+
+/**
+ * Un outil du groupe échoue : on coupe le groupe là. Ce qui précède reste groupé (et ne passe pas au rouge),
+ * l'outil en échec s'affiche seul, et ce qui suit (déjà lancé, ou à venir) forme un nouveau groupe.
+ */
+function splitAtError(group, tool) {
+  const items = [...group.querySelectorAll(':scope > .tool-items > .tool')];
+  const i = items.indexOf(tool);
+  const parts = [];
+  if (i > 0) parts.push(toolRun(items.slice(0, i), { sealed: true }));
+  parts.push(tool);
+  if (i < items.length - 1) parts.push(toolRun(items.slice(i + 1)));
+  if (group.open && parts[0] !== tool && parts[0].tagName === 'DETAILS') parts[0].open = true;
+  group.replaceWith(...parts);
 }
 
 function updateToolGroup(group) {
