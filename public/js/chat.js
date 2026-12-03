@@ -12,6 +12,13 @@ export function renderEvent(evt) {
   const log = $('#log');
   // Ton propre message envoyé depuis l'appli : on descend toujours jusqu'à lui.
   const stick = (evt.type === 'user' && evt.channel === 'web') || log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  // Travail d'un sous-agent (outil Agent) : rangé dans le bloc de son appel, pas dans le fil principal.
+  const host = evt.parent && toolBlocks.get(evt.parent);
+  if (host && (evt.type === 'text' || evt.type === 'tool_use')) {
+    renderSubagentEvent(host, evt);
+    if (stick) log.scrollTop = log.scrollHeight;
+    return;
+  }
   let el;
   switch (evt.type) {
     case 'user':
@@ -52,14 +59,16 @@ export function renderEvent(evt) {
       break;
     case 'tool_use': {
       trackToolUse(evt);
-      el = document.createElement('details');
-      el.className = 'tool pending';
-      el.dataset.name = evt.name;
-      el.innerHTML = `<summary><b></b> <code></code></summary><pre class="input"></pre>`;
-      el.querySelector('b').textContent = toolName(evt.name);
-      el.querySelector('code').textContent = summarize(evt.input);
-      el.querySelector('.input').textContent = JSON.stringify(evt.input, null, 2);
-      toolBlocks.set(evt.id, el);
+      el = toolElement(evt);
+      // Un sous-agent a son propre bloc, où s'affiche son travail : jamais fondu dans un groupe.
+      if (isSubagentCall(evt.name)) {
+        el.classList.add('subagent');
+        el.querySelector('b').textContent = `Sous-agent${evt.input?.subagent_type ? ` ${evt.input.subagent_type}` : ''}`;
+        el.querySelector('code').textContent = evt.input?.description || summarize(evt.input);
+        el.querySelector('summary').append(Object.assign(document.createElement('span'), { className: 'sub-state' }));
+        el.querySelector('.input').after(Object.assign(document.createElement('div'), { className: 'sub-items' }));
+        break;
+      }
       // Outils à la suite : regroupés sur une ligne repliée, pour que le fil montre surtout la conversation.
       if (addToToolGroup(log, el)) {
         if (stick) log.scrollTop = log.scrollHeight;
@@ -80,6 +89,9 @@ export function renderEvent(evt) {
         const group = tool.closest('.tool-group');
         if (group && evt.isError) splitAtError(group, tool);
         else if (group) updateToolGroup(group);
+        const sub = tool.parentElement?.closest('.tool.subagent');
+        if (sub) updateSubagent(sub);
+        if (tool.classList.contains('subagent')) updateSubagent(tool);
         return;
       }
       el = pre;
@@ -98,6 +110,7 @@ export function renderEvent(evt) {
         const group = t.closest('.tool-group');
         if (group) updateToolGroup(group);
       }
+      for (const s of log.querySelectorAll('.tool.subagent')) updateSubagent(s);
       {
         const changes = renderTurnChanges(); // fichiers modifiés pendant ce tour, juste avant la ligne de fin
         if (changes) log.append(changes);
@@ -135,6 +148,52 @@ function costLabels(evt) {
   return evt.costUsd ? [`session : ${usd(evt.costUsd)}`] : [];
 }
 
+// ---------- Outils et sous-agents ----------
+
+function toolElement(evt) {
+  const el = document.createElement('details');
+  el.className = 'tool pending';
+  el.dataset.name = evt.name;
+  el.innerHTML = `<summary><b></b> <code></code></summary><pre class="input"></pre>`;
+  el.querySelector('b').textContent = toolName(evt.name);
+  el.querySelector('code').textContent = summarize(evt.input);
+  el.querySelector('.input').textContent = JSON.stringify(evt.input, null, 2);
+  toolBlocks.set(evt.id, el);
+  return el;
+}
+
+const isSubagentCall = (name) => name === 'Agent' || name === 'Task';
+
+/** Texte ou outil d'un sous-agent, dans le bloc de son appel (ses outils y sont groupés comme dans le fil). */
+function renderSubagentEvent(host, evt) {
+  const items = host.querySelector('.sub-items');
+  if (!items) return;
+  if (evt.type === 'text') {
+    const p = document.createElement('div');
+    p.className = 'sub-text';
+    fillMarkdown(p, evt.text);
+    items.append(p);
+  } else {
+    trackToolUse(evt);
+    const el = toolElement(evt);
+    if (!addToToolGroup(items, el)) items.append(el);
+  }
+  updateSubagent(host);
+}
+
+/** Résumé d'un sous-agent : nombre d'actions, et ce qu'il fait en ce moment. */
+function updateSubagent(host) {
+  const tools = [...host.querySelectorAll('.sub-items .tool')];
+  const running = host.classList.contains('pending') ? tools.filter((t) => t.classList.contains('pending')).at(-1) : null;
+  const errors = tools.filter((t) => t.classList.contains('error')).length;
+  const parts = [`${tools.length} action${tools.length > 1 ? 's' : ''}`];
+  if (errors) parts.push(`${errors} échec${errors > 1 ? 's' : ''}`);
+  if (running) parts.push(`en cours : ${running.querySelector('b').textContent} ${running.querySelector('code').textContent.split('\n')[0]}`.trim());
+  else if (host.classList.contains('pending')) parts.push('travaille…');
+  const state = host.querySelector(':scope > summary .sub-state');
+  if (state) state.textContent = parts.join(' · ');
+}
+
 // ---------- Groupes d'outils ----------
 // Une rafale d'outils (au moins deux à la suite) tient sur une ligne :
 //   ▸ 7 actions · Bash ×4 · Read ×2 · Edit                 ✓   (ou « en cours : … », ou « ✕ 1 échec »)
@@ -151,7 +210,7 @@ function addToToolGroup(log, tool) {
     updateToolGroup(last);
     return true;
   }
-  if (last?.classList.contains('tool') && last.tagName === 'DETAILS' && !last.classList.contains('error')) {
+  if (last?.classList.contains('tool') && last.tagName === 'DETAILS' && !last.classList.contains('error') && !last.classList.contains('subagent')) {
     const group = makeToolGroup();
     last.replaceWith(group);
     group.querySelector('.tool-items').append(last, tool);
