@@ -87,10 +87,6 @@ export const TOOLS = [
         mr_url: { type: 'string' },
         mr_state: { type: 'string', enum: ['draft', 'open', 'merged', 'closed'] },
         ci: { type: 'string', enum: ['pending', 'running', 'success', 'failed'] },
-        review_pending: {
-          type: 'integer', minimum: 0,
-          description: 'Retours de review encore à traiter sur cette MR (fils ouverts) : à donner après la review, puis à chaque retour traité ; 0 quand il n’en reste plus.',
-        },
       },
     },
   },

@@ -61,9 +61,31 @@ export async function loadTicket(agentId) {
   if (!agentId) return;
   try {
     const t = await api('GET', `/api/agents/${agentId}/ticket`);
-    if (state.current === agentId) { ticket = t; render(); }
+    if (state.current === agentId) { ticket = t; render(); loadThreads(); }
   } catch {}
 }
+
+// ---------- Fils à résoudre des MR (GitLab) ----------
+// Relus à l'ouverture du panneau, après chaque changement du ticket (au plus toutes les 5 s) et toutes les minutes.
+const threads = { agentId: null, byRepo: {} };
+let threadsTimer = 0;
+let threadsAt = 0;
+async function loadThreads() {
+  const agentId = state.current;
+  if (!agentId || !ticket?.repos?.some((r) => r.mr?.url)) return;
+  threadsAt = Date.now();
+  try {
+    const byRepo = await api('GET', `/api/agents/${agentId}/ticket/threads`);
+    if (state.current !== agentId) return;
+    Object.assign(threads, { agentId, byRepo });
+    render();
+  } catch {}
+}
+function threadsSoon() {
+  clearTimeout(threadsTimer);
+  threadsTimer = setTimeout(loadThreads, Math.max(0, 5000 - (Date.now() - threadsAt)));
+}
+setInterval(() => { if (!panel.hidden && !document.hidden) loadThreads(); }, 60000);
 
 /** L'agent affiché change d'état (travaille, attend, s'arrête) : l'état affiché des étapes en dépend. */
 export function onAgentStatus(evt) {
@@ -75,6 +97,7 @@ export function onTicketEvent(evt) {
   if (evt.agentId !== state.current) return;
   ticket = evt.ticket;
   render();
+  threadsSoon();
 }
 
 function render() {
@@ -547,11 +570,19 @@ function mrs() {
       status.append(el('span', 'tk-mr-state none', 'pas de MR'));
     }
     li.append(status);
-    // Retours de review sur cette MR : combien restent à traiter (tenu à jour par l'agent).
-    if (r.review) {
-      const n = r.review.pending;
-      li.append(el('span', `tk-mr-review ${n ? 'pending' : 'clear'}`,
-        n ? `${n} retour${n > 1 ? 's' : ''} de review en attente` : 'aucun retour de review en attente'));
+    // Fils à résoudre sur cette MR, lus dans GitLab (pas les simples commentaires).
+    const th = threads.agentId === state.current ? threads.byRepo[r.name] : null;
+    if (th && !th.error && (th.open || th.resolved)) {
+      const badge = el('span', `tk-mr-review ${th.open ? 'pending' : 'clear'}`,
+        th.open ? `${th.open} fil${th.open > 1 ? 's' : ''} à résoudre` : `${th.resolved} fil${th.resolved > 1 ? 's' : ''} résolu${th.resolved > 1 ? 's' : ''}`);
+      badge.title = `${th.open} ouvert(s), ${th.resolved} résolu(s) — fils de discussion de la MR dans GitLab`;
+      li.append(badge);
+    } else if (th && !th.error && ticket.steps?.review?.status !== 'todo') {
+      li.append(el('span', 'tk-mr-review none', 'aucun fil à résoudre'));
+    } else if (th?.error) {
+      const badge = el('span', 'tk-mr-review error', 'fils GitLab illisibles');
+      badge.title = th.error;
+      li.append(badge);
     }
     ul.append(li);
   }
