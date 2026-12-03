@@ -21,6 +21,8 @@ Le panneau compte, dans GitLab, les fils à résoudre encore ouverts de chaque M
 - **Fil à résoudre** (`glab api --method POST projects/<projet encodé>/merge_requests/<iid>/discussions -f body=…`, sur la ligne de code concernée quand il y en a une) : ce qui demande une action ou une décision avant de merger — un bug, une spec non respectée, une modification à faire, une question à trancher, un risque à arbitrer. Un fil par sujet : ni deux sujets dans un fil, ni un sujet découpé en plusieurs fils. Le fil dit ce qui ne va pas, pourquoi, et ce que tu proposes.
 - **Simple commentaire** (`glab api --method POST projects/<projet encodé>/merge_requests/<iid>/notes -f body=…`) : ce qui ne demande rien — synthèse, point vérifié et correct, problème préexistant hors du périmètre (signalé pour mémoire). Dans le doute : l'utilisateur doit-il faire ou décider quelque chose ? Si non, c'est un commentaire.
 
+Commence le corps de chaque fil et de chaque commentaire par la ligne `<!-- claude-ui:review -->` (invisible dans GitLab) : tu postes avec le compte de l'utilisateur, et c'est ce qui permet au panneau de distinguer tes retours des siens et de ceux des collègues. Pour l'envoyer avec `glab api`, passe le corps par un fichier ou par `-f body="$(cat <<'EOF' … EOF)"`.
+
 Écris en français, pour quelqu'un qui découvre la MR ; tutoie l'utilisateur.
 
 ## À la fin

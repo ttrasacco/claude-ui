@@ -1129,3 +1129,31 @@ tr.tk-spec.working > td { background-image: linear-gradient(90deg, transparent 0
 .sub-items:empty { display: none; }
 .sub-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
 .sub-text > :first-child { margin-top: 0; } .sub-text > :last-child { margin-bottom: 0; }
+
+/* MR : relecteurs, approbation, retours des collègues, discussions */
+.tk-mr-meta { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+.tk-mr-reviewers { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.tk-mr-label { font-size: 11px; color: var(--muted); margin-right: 2px; }
+.tk-mr-person { font-size: 11.5px; padding: 0 6px; border-radius: var(--r-sm); background: var(--code); color: var(--text); }
+.tk-mr-person.approved { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.tk-mr-approval { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.tk-mr-approval.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.tk-mr-approval.partial { color: var(--busy); border-color: color-mix(in srgb, var(--busy) 45%, var(--border)); }
+.tk-mr-badges { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.tk-mr-badges .tk-mr-review { margin-top: 4px; }
+.tk-mr-review.others { color: #8a6fd6; background: color-mix(in srgb, #8a6fd6 12%, transparent); border: 1px solid color-mix(in srgb, #8a6fd6 40%, transparent); }
+.tk-mr-threads { grid-column: 1 / -1; margin-top: 4px; }
+.tk-mr-threads summary { cursor: pointer; font-size: 11.5px; color: var(--muted); user-select: none; }
+.tk-mr-threads summary:hover { color: var(--text); }
+.tk-mr-group { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0 3px; }
+.tk-thread { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 6px; padding: 4px 6px; border-radius: var(--r-sm); color: var(--text); text-decoration: none; font-size: 12px; }
+.tk-thread:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tk-thread-icon { grid-row: 1 / span 2; text-align: center; font-size: 11px; line-height: 18px; }
+.tk-thread.open .tk-thread-icon { color: var(--busy); }
+.tk-thread.resolved .tk-thread-icon { color: var(--ok); }
+.tk-thread.resolved .tk-thread-text { color: var(--muted); }
+.tk-thread-head { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.tk-thread-author { font-weight: 600; }
+.tk-thread-file { font-family: var(--font-mono); font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-thread-replies { font-size: 11px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+.tk-thread-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

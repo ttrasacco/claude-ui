@@ -650,24 +650,123 @@ function mrs() {
       status.append(el('span', 'tk-mr-state none', 'pas de MR'));
     }
     li.append(status);
-    // Fils à résoudre sur cette MR, lus dans GitLab (pas les simples commentaires).
+    // Le point GitLab sur cette MR : relecteurs, approbation, fils à résoudre, retours des collègues et de la review.
     const th = threads.agentId === state.current ? threads.byRepo[r.name] : null;
-    if (th && !th.error && (th.open || th.resolved)) {
-      const badge = el('span', `tk-mr-review ${th.open ? 'pending' : 'clear'}`,
-        th.open ? `${th.open} fil${th.open > 1 ? 's' : ''} à résoudre` : `${th.resolved} fil${th.resolved > 1 ? 's' : ''} résolu${th.resolved > 1 ? 's' : ''}`);
-      badge.title = `${th.open} ouvert(s), ${th.resolved} résolu(s) — fils de discussion de la MR dans GitLab`;
-      li.append(badge);
-    } else if (th && !th.error && ticket.steps?.review?.status !== 'todo') {
-      li.append(el('span', 'tk-mr-review none', 'aucun fil à résoudre'));
-    } else if (th?.error) {
-      const badge = el('span', 'tk-mr-review error', 'fils GitLab illisibles');
+    if (th?.error) {
+      const badge = el('span', 'tk-mr-review error', 'MR illisible dans GitLab');
       badge.title = th.error;
       li.append(badge);
+    } else if (th) {
+      li.append(...mrDetails(r, th));
     }
     ul.append(li);
   }
   sec.append(ul);
   return sec;
+}
+
+/** « Rachelle Wood » → « Rachelle W. » */
+function shortName(name) {
+  const [first, ...rest] = String(name || '?').trim().split(/\s+/);
+  return rest.length ? `${first} ${rest[rest.length - 1][0].toUpperCase()}.` : first;
+}
+const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+const openLists = new Set(); // listes de discussions dépliées : « agent:dépôt »
+
+/** Relecteurs et approbation, badges (fils à résoudre, retours des collègues), liste des discussions. */
+function mrDetails(r, th) {
+  const out = [];
+  // Relecteurs (✓ : a approuvé) et état de l'approbation.
+  const meta = el('div', 'tk-mr-meta');
+  const who = el('span', 'tk-mr-reviewers');
+  if (th.reviewers?.length) {
+    who.append(el('span', 'tk-mr-label', 'Relecture'));
+    for (const rv of th.reviewers) {
+      const chip = el('span', `tk-mr-person${rv.approved ? ' approved' : ''}`, `${rv.approved ? '✓ ' : ''}${shortName(rv.name)}`);
+      chip.title = `${rv.name} (@${rv.username})${rv.approved ? ' a approuvé' : ' n’a pas encore approuvé'}`;
+      who.append(chip);
+    }
+  } else {
+    who.append(el('span', 'tk-mr-label', 'Aucun relecteur assigné'));
+  }
+  meta.append(who);
+  const ap = th.approval;
+  if (ap) {
+    const by = ap.by.map((p) => p.name).join(', ');
+    const chip = ap.approved && !ap.left ? el('span', 'tk-mr-approval ok', '✓ Approuvée')
+      : ap.by.length ? el('span', 'tk-mr-approval partial', `${ap.by.length} approbation${ap.by.length > 1 ? 's' : ''} · ${ap.left} manquante${ap.left > 1 ? 's' : ''}`)
+        : el('span', 'tk-mr-approval none', 'Pas encore approuvée');
+    chip.title = ap.by.length ? `Approuvée par ${by}` : ap.left ? `${plural(ap.left, 'approbation')} requise${ap.left > 1 ? 's' : ''}` : 'Aucune approbation';
+    meta.append(chip);
+  }
+  out.push(meta);
+
+  // Badges : fils à résoudre (avec ceux des collègues nommés), retours des collègues.
+  const list = th.threads || [];
+  const openOf = list.filter((t) => t.resolvable && !t.resolved);
+  const badges = el('div', 'tk-mr-badges');
+  if (th.open) {
+    const byPerson = new Map();
+    for (const t of openOf.filter((t) => t.origin === 'others')) byPerson.set(shortName(t.author.name), (byPerson.get(shortName(t.author.name)) || 0) + 1);
+    const fromReview = openOf.filter((t) => t.origin === 'review').length;
+    const parts = [...byPerson].map(([n, c]) => `${c} de ${n}`);
+    let text = `${plural(th.open, 'fil')} à résoudre`;
+    if (parts.length) text += ` dont ${parts.join(', ')}`;
+    const b = el('span', 'tk-mr-review pending', text);
+    b.title = [parts.length && `Collègues : ${parts.join(', ')}`, fromReview && `Review claude-ui : ${fromReview}`,
+      th.resolved && `${plural(th.resolved, 'fil')} déjà résolu${th.resolved > 1 ? 's' : ''}`].filter(Boolean).join('\n');
+    badges.append(b);
+  } else if (th.resolved) {
+    badges.append(el('span', 'tk-mr-review clear', `${plural(th.resolved, 'fil')} résolu${th.resolved > 1 ? 's' : ''}`));
+  } else if (ticket.steps?.review?.status !== 'todo') {
+    badges.append(el('span', 'tk-mr-review none', 'aucun fil à résoudre'));
+  }
+  const others = list.filter((t) => t.origin === 'others');
+  if (others.length) {
+    const names = [...new Set(others.map((t) => shortName(t.author.name)))];
+    const b = el('span', 'tk-mr-review others', `${plural(others.length, 'retour')} de ${names.length > 2 ? `${names.length} collègues` : names.join(' et ')}`);
+    b.title = 'Fils et commentaires laissés par d’autres personnes que l’auteur de la MR';
+    badges.append(b);
+  }
+  if (badges.childElementCount) out.push(badges);
+
+  // Les discussions elles-mêmes, par origine (les robots à part, repliés).
+  const groups = [
+    ['others', 'Collègues'],
+    ['review', 'Review claude-ui'],
+    ['author', `Auteur (${shortName(th.author?.name)})`],
+  ].map(([origin, label]) => [label, list.filter((t) => t.origin === origin)]).filter(([, items]) => items.length);
+  if (groups.length) {
+    const key = `${state.current}:${r.name}`;
+    const det = el('details', 'tk-mr-threads');
+    det.open = openLists.has(key);
+    det.ontoggle = () => { if (det.open) openLists.add(key); else openLists.delete(key); };
+    const total = groups.reduce((n, [, items]) => n + items.length, 0);
+    det.append(el('summary', null, `Discussions (${total})`));
+    for (const [label, items] of groups) {
+      det.append(el('div', 'tk-mr-group', label));
+      // Ouverts d'abord, puis commentaires, puis résolus ; les plus récents en tête.
+      const rank = (t) => (t.resolvable && !t.resolved ? 0 : !t.resolvable ? 1 : 2);
+      for (const t of [...items].sort((a, b) => rank(a) - rank(b) || String(b.at).localeCompare(String(a.at)))) {
+        const a = el('a', `tk-thread ${t.resolvable ? (t.resolved ? 'resolved' : 'open') : 'comment'}`);
+        a.href = t.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        const icon = t.resolvable ? (t.resolved ? '✓' : '●') : '💬';
+        const ic = el('span', 'tk-thread-icon', icon);
+        ic.title = t.resolvable ? (t.resolved ? 'Fil résolu' : 'Fil à résoudre') : 'Commentaire (rien à résoudre)';
+        const head = el('span', 'tk-thread-head');
+        head.append(el('span', 'tk-thread-author', shortName(t.author.name)));
+        if (t.file) head.append(el('span', 'tk-thread-file', t.file.split('/').pop()));
+        if (t.replies) head.append(el('span', 'tk-thread-replies', `↩ ${t.replies}`));
+        a.append(ic, head, el('span', 'tk-thread-text', t.text || '…'));
+        if (t.file) a.title = t.file;
+        det.append(a);
+      }
+    }
+    out.push(det);
+  }
+  return out;
 }
 
 function section(title, meta = '') {
