@@ -110,15 +110,30 @@ export const TOOLS = [
   },
   {
     name: 'spec_set_coverage',
-    description: "Couverture d'une spec dans un dépôt (case de la matrice specs × dépôts) : todo (à faire), doing, done (implémentée), verified (contrôlée en review), na (ce dépôt n'est pas concerné par cette spec).",
+    description: "Couverture d'une spec dans un dépôt (case de la matrice specs × dépôts, que l'utilisateur voit avancer en direct) : "
+      + "todo (à faire), doing (tu travailles dessus maintenant), done (implémentée), verified (contrôlée en review), na (dépôt non concerné). "
+      + 'Une case (id, repo, status) ou plusieurs d’un coup (cells).',
     inputSchema: {
       type: 'object',
-      required: ['id', 'repo', 'status'],
       properties: {
         id: { type: 'string' },
         repo: { type: 'string' },
         status: { type: 'string', enum: ['todo', 'doing', 'done', 'verified', 'na'] },
         note: { type: 'string', description: 'Fichier, commit ou test qui en fait la preuve.' },
+        cells: {
+          type: 'array',
+          description: 'Plusieurs cases à la fois (ex. finir une case et commencer la suivante).',
+          items: {
+            type: 'object',
+            required: ['id', 'repo', 'status'],
+            properties: {
+              id: { type: 'string' },
+              repo: { type: 'string' },
+              status: { type: 'string', enum: ['todo', 'doing', 'done', 'verified', 'na'] },
+              note: { type: 'string' },
+            },
+          },
+        },
       },
     },
   },

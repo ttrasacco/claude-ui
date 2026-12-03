@@ -927,7 +927,9 @@ a.tk-key:hover { text-decoration: underline; }
 .tk-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.4; }
 .tk-spec.open .tk-text { -webkit-line-clamp: unset; line-clamp: unset; }
 .tk-cell { width: 44px; text-align: center; font-size: 13px; color: var(--muted); }
-.tk-cell.doing { color: var(--busy); }
+.tk-cell.doing { color: var(--run); }
+.tk-cell.doing .ic { display: inline-block; animation: ts-spin 1.2s linear infinite; }
+.tk-cell.paused { color: var(--busy); }
 .tk-cell.done, .tk-cell.verified { color: var(--ok); }
 .tk-cell.todo { color: var(--text); }
 .tk-detail td { padding: 4px 6px 12px 26px; background: var(--bg); font-size: 12.5px; }
@@ -1059,3 +1061,20 @@ aside header { gap: 8px; }
 .tk-next.blocked .tk-next-label { color: var(--err); }
 .tk-next-text { flex: 1; min-width: 12em; }
 .tk-next button { height: 26px; font-size: 12px; padding: 0 10px; }
+
+/* Matrice specs × dépôts : avancement en direct */
+.tk-cell .ic { display: inline-block; }
+.tk-cell.fresh .ic { animation: tk-pop .9s ease-out; }
+@keyframes tk-pop {
+  0% { transform: scale(.4); text-shadow: 0 0 0 transparent; }
+  40% { transform: scale(1.6); text-shadow: 0 0 10px var(--ok); }
+  100% { transform: scale(1); text-shadow: 0 0 0 transparent; }
+}
+tr.tk-spec.working > td { background: color-mix(in srgb, var(--run) 7%, transparent); }
+.tk-repo-h { vertical-align: bottom; }
+.tk-repo-name { display: block; }
+.tk-repo-progress { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 3px; font-weight: 400; }
+.tk-repo-count { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tk-repo-track { width: 100%; max-width: 64px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.tk-repo-fill { display: block; height: 100%; background: var(--ok); transition: width .6s ease; }
+.tk-repo-progress.complete .tk-repo-count { color: var(--ok); }

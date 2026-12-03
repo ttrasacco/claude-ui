@@ -34,7 +34,13 @@ const SPEC = {
   proposed: ['?', 'à valider'], validated: ['✓', 'validée'], modified: ['✎', 'modifiée, à revalider'],
   in_progress: ['◐', 'en cours'], done: ['●', 'faite'], verified: ['✔', 'vérifiée'], dropped: ['✕', 'abandonnée'],
 };
-const COVER = { todo: ['○', 'à faire'], doing: ['◐', 'en cours'], done: ['●', 'faite'], verified: ['✔', 'vérifiée'], na: ['—', 'non concerné'] };
+const COVER = {
+  todo: ['○', 'à faire'], doing: ['◌', 'l’agent travaille dessus'], paused: ['◐', 'commencée, l’agent s’est arrêté'],
+  done: ['●', 'faite'], verified: ['✔', 'vérifiée'], na: ['—', 'non concerné'],
+};
+const seenProgress = new Map(); // avancement de chaque dépôt au dernier affichage
+const seenCells = new Map(); // état de chaque case au dernier affichage (pour animer celles qui passent à faite)
+const agentWorking = () => ['busy', 'starting'].includes(currentAgent()?.status);
 const MR_STATE = { draft: 'brouillon', open: 'ouverte', merged: 'mergée', closed: 'fermée' };
 const CI = { pending: ['○', 'CI en attente'], running: ['◐', 'CI en cours'], success: ['✓', 'CI OK'], failed: ['✕', 'CI en échec'] };
 
@@ -365,8 +371,27 @@ function specs() {
   const head = el('tr');
   head.append(el('th', 'tk-spec-h', ''));
   for (const r of repos) {
-    const th = el('th', 'tk-repo-h', r.length > 12 ? `${r.slice(0, 11)}…` : r);
-    th.title = r;
+    // Avancement du dépôt : cases faites sur les cases qui le concernent (hors « non concerné »).
+    const cells = list.filter((s) => s.status !== 'dropped').map((s) => s.coverage?.[r]).filter((c) => c && c.status !== 'na');
+    const done = cells.filter((c) => c.status === 'done' || c.status === 'verified').length;
+    const th = el('th', 'tk-repo-h');
+    th.append(el('span', 'tk-repo-name', r.length > 12 ? `${r.slice(0, 11)}…` : r));
+    if (cells.length) {
+      const bar = el('span', `tk-repo-progress${done === cells.length ? ' complete' : ''}`);
+      bar.append(el('span', 'tk-repo-count', `${done}/${cells.length}`));
+      const track = el('span', 'tk-repo-track');
+      const fill = el('span', 'tk-repo-fill');
+      // La barre part de sa largeur précédente pour glisser jusqu'à la nouvelle (le panneau est reconstruit à chaque mise à jour).
+      const pct = Math.round((100 * done) / cells.length);
+      const pkey = `${ticket.key}:${r}`;
+      fill.style.width = `${seenProgress.get(pkey) ?? pct}%`;
+      if (seenProgress.get(pkey) !== pct) requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${pct}%`; }));
+      seenProgress.set(pkey, pct);
+      track.append(fill);
+      bar.append(track);
+      th.append(bar);
+    }
+    th.title = `${r} : ${done}/${cells.length} faites`;
     head.append(th);
   }
   const thead = el('thead');
@@ -408,11 +433,21 @@ function specRow(s, repos) {
   tr.append(main);
   for (const r of repos) {
     const c = s.coverage?.[r];
-    const [ic, lab] = c ? COVER[c.status] || ['?', c.status] : ['', 'non renseigné'];
-    const td = el('td', `tk-cell ${c?.status || 'unset'}`, ic);
+    // « doing » : l'agent est dessus s'il travaille (bleu, animé) ; sinon la case est en pause (jaune).
+    let status = c?.status || 'unset';
+    if (status === 'doing' && !agentWorking()) status = 'paused';
+    const [ic, lab] = c ? COVER[status] || COVER[c.status] || ['?', c.status] : ['', 'non renseigné'];
+    // Une case qui vient de passer à faite (depuis le dernier affichage) s'allume.
+    const key = `${ticket.key}:${s.id}:${r}`;
+    const before = seenCells.get(key);
+    seenCells.set(key, c?.status);
+    const fresh = before !== undefined && before !== c?.status && (c?.status === 'done' || c?.status === 'verified');
+    const td = el('td', `tk-cell ${status}${fresh ? ' fresh' : ''}`);
+    td.append(el('span', 'ic', ic));
     td.title = `${r} : ${lab}${c?.note ? ` — ${c.note}` : ''}`;
     tr.append(td);
   }
+  if (Object.values(s.coverage || {}).some((c) => c.status === 'doing') && agentWorking()) tr.classList.add('working');
   tr.tabIndex = 0;
   tr.onclick = () => { openSpec = openSpec === s.id ? null : s.id; render(); };
   tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.onclick(); } };
