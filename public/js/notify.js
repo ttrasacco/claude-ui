@@ -64,7 +64,7 @@ export const setOpenAgent = (fn) => { openAgent = fn; };
 export function notifyFromEvent(evt) {
   const agent = state.agents.find((a) => a.id === evt.agentId);
   if (!agent) return;
-  if (evt.type === 'text') lastText.set(agent.id, evt.text);
+  if (evt.type === 'text' && !evt.parent) lastText.set(agent.id, evt.text); // pas le texte d'un sous-agent
   if (evt.type === 'ask') {
     if (lookingAt(agent.id)) return;
     setAttention(agent.id, 'waiting');
