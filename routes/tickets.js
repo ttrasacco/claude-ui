@@ -13,7 +13,8 @@ export const STEP_GOALS = {
   dev: 'implémente ce qui reste à faire, en mettant à jour la couverture des specs au fil de l’eau.',
   mr: 'prépare ou mets à jour les MR de chaque dépôt ; montre-moi leur description avant de les créer.',
   review: 'contrôle le ticket dans son ensemble : chaque spec sur l’ensemble des dépôts, les contrats entre dépôts et l’ordre de déploiement. '
-    + 'Poste chaque retour en fil de discussion sur la MR concernée ; s’il y en a, passe review à waiting (« N retours à traiter dans les MR »), sinon à done.',
+    + 'Ce qui demande une action ou une décision : un fil à résoudre par sujet sur la MR concernée ; ce qui ne demande rien (synthèse, information, '
+    + 'problème préexistant hors périmètre) : un simple commentaire. S’il y a des fils à résoudre, passe review à waiting, sinon à done.',
 };
 
 /**

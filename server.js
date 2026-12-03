@@ -78,7 +78,9 @@ const ATLASSIAN_READ = ['getJiraIssue', 'searchJiraIssuesUsingJql', 'listJiraIss
 // GitLab (serveur MCP « gitlab » du dépôt) : ce dont la pipeline du ticket a besoin, sans demande à chaque fois —
 // lire, créer la branche, créer ou mettre à jour la MR, poster les retours de review et y répondre (fils de la MR).
 const GITLAB_TICKET = ['get_*', 'list_*', 'search', 'search_labels', 'semantic_search', 'add_branch', 'save_merge_request', 'save_note']
-  .map((t) => `mcp__gitlab__${t}`);
+  .map((t) => `mcp__gitlab__${t}`)
+  // Fils de review (ouvrir, répondre, résoudre) et commentaires par l'API GitLab.
+  .concat('Bash(glab api:*)');
 manager.launchExtras = (agent) => {
   const ticket = tickets.get(agent.id);
   if (!ticket) return {};
