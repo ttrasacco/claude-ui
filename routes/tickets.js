@@ -12,9 +12,8 @@ export const STEP_GOALS = {
   plan: 'propose un plan d’exécution qui cite les specs couvertes, et renseigne la couverture prévue par dépôt ; attends mon accord.',
   dev: 'implémente ce qui reste à faire, en mettant à jour la couverture des specs au fil de l’eau.',
   mr: 'prépare ou mets à jour les MR de chaque dépôt ; montre-moi leur description avant de les créer.',
-  review: 'contrôle le ticket dans son ensemble : chaque spec sur l’ensemble des dépôts, les contrats entre dépôts et l’ordre de déploiement. '
-    + 'Ce qui demande une action ou une décision : un fil à résoudre par sujet sur la MR concernée ; ce qui ne demande rien (synthèse, information, '
-    + 'problème préexistant hors périmètre) : un simple commentaire. S’il y a des fils à résoudre, passe review à waiting, sinon à done.',
+  review: 'délègue la review au sous-agent panel-reviewer (outil Agent, run_in_background: false), avec pour seul prompt « Review du ticket <clé> » et rien de ton travail ; '
+    + 'puis rends la main avec son compte rendu.',
 };
 
 /**
@@ -133,7 +132,7 @@ export function ticketRoutes({ manager, tickets, jira }) {
       agent.send('[ticket] Développe les retours de la review. Dans chaque MR, relis les fils de discussion de la review et les réponses que j’y ai faites. '
         + 'Corrige les points que j’ai validés ; pour ceux que j’ai refusés ou discutés, réponds dans le fil sans corriger. '
         + 'Pousse les corrections, résous les fils traités, mets à jour la couverture des specs, passe dev à done, '
-        + 'puis relance la review (ce qui a changé et les fils encore ouverts) et mets-la à jour comme d’habitude.'
+        + 'puis relance la review en la déléguant au sous-agent panel-reviewer (run_in_background: false ; seul prompt : « Review du ticket <clé> »).'
         + (note ? ` Consigne de l'utilisateur : ${note}` : ''), 'ticket');
       return c.json(tickets.get(agent.id));
     })

@@ -65,6 +65,7 @@ const jira = new JiraAssigned({
   onChange: (state) => bus.publish({ type: 'jira-assigned', ...state }),
 });
 jira.refresh();
+const reviewerPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'panel-reviewer.md'), 'utf8');
 const ticketPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'ticket-mode.md'), 'utf8');
 // Le nom du serveur d'outils porte une empreinte de leurs descriptions : claude garde dans une session la
 // description d'un outil déjà chargé, même reprise ; un nouveau nom l'oblige à lire la nouvelle.
@@ -85,8 +86,18 @@ manager.launchExtras = (agent) => {
   const ticket = tickets.get(agent.id);
   if (!ticket) return {};
   return {
-    systemPrompt: ticketPrompt.replaceAll('{{SERVER}}', ticketServer).replace('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
-    allowedTools: [`mcp__${ticketServer}`, ...ATLASSIAN_READ, ...GITLAB_TICKET],
+    systemPrompt: ticketPrompt.replaceAll('{{SERVER}}', ticketServer).replaceAll('{{KEY}}', ticket.key || '(pas encore choisi)').replace('{{TITLE}}', ticket.title ? ` (« ${ticket.title} »)` : ''),
+    allowedTools: [`mcp__${ticketServer}`, ...ATLASSIAN_READ, ...GITLAB_TICKET, 'Agent'],
+    // Relecteur indépendant (étape review) : un sous-agent sans le contexte du développement, qui ne connaît que le panneau
+    // (pas Jira : il n'a pas ces outils), le code et les MR.
+    agents: {
+      'panel-reviewer': {
+        description: 'Relecteur indépendant du ticket : contrôle les MR contre le panneau du ticket (specs, résumé), sans le contexte du développement. '
+          + 'À lancer avec pour seul prompt « Review du ticket <clé> ».',
+        prompt: reviewerPrompt.replaceAll('{{SERVER}}', ticketServer),
+        tools: ['Read', 'Grep', 'Glob', 'Bash', ...['ticket_get', 'spec_upsert', 'spec_set_coverage', 'ticket_set_step'].map((t) => `mcp__${ticketServer}__${t}`)],
+      },
+    },
     mcpConfig: {
       mcpServers: {
         [ticketServer]: {
