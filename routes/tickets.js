@@ -154,6 +154,46 @@ export function ticketRoutes({ manager, tickets, jira }) {
         + 'Mets à jour les specs et le résumé en conséquence, puis retire de la liste les questions tranchées (ticket_set_summary).', 'ticket');
       return c.json(tickets.get(agent.id));
     })
+    // Décisions préparées dans le panneau (réponses, « je ne sais pas », validations, contestations), envoyées
+    // d'un coup : un seul message à l'agent, qui ne se relance donc pas à chaque clic.
+    .post('/agents/:id/ticket/decisions', async (c) => {
+      const agent = agentOr404(c);
+      const { answers = {}, unknownQuestions = [], specs = {} } = await body(c);
+      const t = tickets.get(agent.id);
+      if (!t) throw new HTTPException(404, { message: 'cette session ne suit pas de ticket' });
+      // Tout est vérifié avant d'écrire quoi que ce soit.
+      const specIds = new Set(t.specs.map((x) => x.id));
+      for (const [id, d] of Object.entries(specs)) {
+        if (!specIds.has(id)) throw new HTTPException(404, { message: `spec inconnue : ${id}` });
+        if (!['validate', 'contest', 'unknown'].includes(d?.action)) throw new HTTPException(400, { message: `décision inconnue pour ${id}` });
+        if (d.action === 'contest' && !String(d.comment || '').trim()) throw new HTTPException(400, { message: `dis ce qui ne va pas dans ${id}` });
+      }
+      const lines = [];
+      const answered = tickets.answerQuestions(agent.id, answers);
+      if (answered.length) lines.push('Réponses aux questions ouvertes :', ...answered.map((q) => `- ${q.id} « ${q.text} » : ${q.answer}`));
+      const unknownQ = unknownQuestions.map((id) => tickets.questionUnknown(agent.id, id));
+      const by = (a) => Object.entries(specs).filter(([, d]) => d.action === a).map(([id, d]) => ({ id, note: String(d.comment || '').trim() }));
+      const validated = by('validate');
+      for (const v of validated) tickets.upsertSpec(agent.id, { id: v.id, status: 'validated', reason: v.note || undefined }, 'utilisateur');
+      if (validated.length) lines.push(`Specs validées : ${validated.map((v) => v.id + (v.note ? ` (commentaire : ${v.note})` : '')).join(', ')}.`);
+      const contested = by('contest');
+      for (const v of contested) tickets.upsertSpec(agent.id, { id: v.id, status: 'modified', reason: `contestée : ${v.note}` }, 'utilisateur');
+      if (contested.length) lines.push('Specs contestées (propose une nouvelle formulation avec spec_upsert, ou explique pourquoi la garder) :', ...contested.map((v) => `- ${v.id} : ${v.note}`));
+      const unknownS = by('unknown');
+      for (const v of unknownS) tickets.upsertSpec(agent.id, { id: v.id, reason: `à vérifier : je ne sais pas si elle est juste${v.note ? ` (${v.note})` : ''}` }, 'utilisateur');
+      if (unknownQ.length || unknownS.length) {
+        lines.push('Je ne sais pas :',
+          ...unknownQ.map((q) => `- ${q.id} « ${q.text} »`),
+          ...unknownS.map((v) => `- ${v.id}${v.note ? ` (${v.note})` : ''}`),
+          `${UNKNOWN_BRIEF} Puis, pour chaque question, repose-la (ticket_set_summary, même texte) avec dans \`checked\` ce que tu as trouvé, ta recommandation en premier et dans \`decider\` qui peut trancher, ou retire-la si l'enquête suffit ; `
+          + 'pour chaque spec, reformule-la (spec_upsert, reason : ce que tu as trouvé) ou garde-la en expliquant dans reason pourquoi elle tient.');
+      }
+      if (!lines.length) throw new HTTPException(400, { message: 'rien à envoyer' });
+      agent.send(`[ticket] Mes décisions depuis le panneau :\n${lines.join('\n')}\n`
+        + 'Mets à jour les specs et le résumé en conséquence et retire les questions tranchées (ticket_set_summary). '
+        + 'Si toutes les specs sont validées et toutes les questions tranchées, termine l’étape essence et enchaîne.', 'ticket');
+      return c.json(tickets.get(agent.id));
+    })
     // « Je ne sais pas » sur une question : l'agent enquête, puis la repose avec ce qu'il a trouvé (ou la tranche).
     .post('/agents/:id/ticket/questions/:q/unknown', (c) => {
       const agent = agentOr404(c);

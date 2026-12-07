@@ -128,7 +128,7 @@ function render() {
   const tab = currentTab();
   top.append(head(), steps(), tabs(tab));
   const content = { summary, specs, mrs }[tab]();
-  panel.replaceChildren(top, ...(openStep ? [stepCard(openStep)] : []), content);
+  panel.replaceChildren(top, ...(openStep ? [stepCard(openStep)] : []), content, sendBar());
   panel.scrollTop = tab === lastTab ? scroll : 0;
   lastTab = tab;
   if (focus) {
@@ -346,6 +346,100 @@ function summary() {
   return sec;
 }
 
+// ---------- Décisions en attente d'envoi ----------
+// Réponses aux questions, « je ne sais pas », validations et contestations de specs : gardées dans la page
+// jusqu'à « Envoyer à l'agent », qui part en un seul message (l'agent ne se relance pas à chaque clic).
+
+const DECISION = { validate: '✓ à valider', contest: '✎ contestée', unknown: '🔎 à vérifier' };
+const DECISION_LONG = { validate: 'Tu la valides', contest: 'Tu la contestes', unknown: 'Tu ne sais pas' };
+const pendings = new Map(); // agent -> { specs: Map(id -> { action, comment }), unknownQ: Set(id) }
+function pendingFor() {
+  if (!pendings.has(state.current)) pendings.set(state.current, { specs: new Map(), unknownQ: new Set() });
+  return pendings.get(state.current);
+}
+/** Specs qui attendent ta décision (à valider ou modifiées, hors celles que l'agent doit encore reprendre). */
+function awaitingSpecs() {
+  return (ticket.specs || []).filter((s) => (s.status === 'proposed' || s.status === 'modified')
+    && !(s.history?.at(-1)?.by === 'utilisateur' && /^(contestée|à vérifier)/.test(String(s.history.at(-1).reason || ''))));
+}
+const normalizeList = (list = []) => list.map((q, i) => (typeof q === 'string' ? { id: `Q${i + 1}`, text: q, status: 'open' } : q));
+const openQuestionsList = () => normalizeList(ticket?.summary?.questions).filter((q) => q.status !== 'answered' && q.status !== 'investigating');
+
+/** Tout ce qui partira au prochain envoi (les décisions sur des specs ou questions disparues sont oubliées). */
+function collectDecisions() {
+  const p = pendingFor();
+  const live = new Set((ticket.specs || []).map((s) => s.id));
+  const openIds = new Set(openQuestionsList().map((q) => q.id));
+  for (const id of p.specs.keys()) if (!live.has(id)) p.specs.delete(id);
+  for (const id of p.unknownQ) if (!openIds.has(id)) p.unknownQ.delete(id);
+  const answers = Object.fromEntries(openQuestionsList()
+    .filter((q) => !p.unknownQ.has(q.id))
+    .map((q) => [q.id, (drafts.get(`${state.current}:${q.id}`) || '').trim()]).filter(([, a]) => a));
+  return { answers, unknownQuestions: [...p.unknownQ], specs: Object.fromEntries(p.specs) };
+}
+
+function describeDecisions(d) {
+  const n = (k, one, many) => (k ? `${k} ${k > 1 ? many : one}` : '');
+  const by = (a) => Object.values(d.specs).filter((x) => x.action === a).length;
+  return [
+    n(Object.keys(d.answers).length, 'réponse', 'réponses'),
+    n(by('validate'), 'spec validée', 'specs validées'),
+    n(by('contest'), 'spec contestée', 'specs contestées'),
+    n(by('unknown') + d.unknownQuestions.length, '« je ne sais pas »', '« je ne sais pas »'),
+  ].filter(Boolean);
+}
+
+let sendError = '';
+function sendBar() {
+  const bar = el('div', 'tk-sendbar');
+  bar.id = 'tk-sendbar';
+  fillSendBar(bar);
+  return bar;
+}
+function fillSendBar(bar) {
+  const parts = describeDecisions(collectDecisions());
+  bar.hidden = !parts.length && !sendError;
+  const text = el('div', 'tk-sendbar-text');
+  text.append(el('strong', null, 'Pas encore envoyé'), el('span', null, parts.join(' · ')));
+  const cancel = el('button', 'tk-sendbar-cancel', 'Tout annuler');
+  cancel.type = 'button';
+  cancel.onclick = () => {
+    const p = pendingFor();
+    p.specs.clear();
+    p.unknownQ.clear();
+    for (const q of openQuestionsList()) drafts.delete(`${state.current}:${q.id}`);
+    sendError = '';
+    render();
+  };
+  const send = el('button', 'primary', 'Envoyer à l’agent');
+  send.type = 'button';
+  send.title = 'Envoie toutes tes décisions en un seul message (⌘↵ depuis un champ de réponse)';
+  send.onclick = sendDecisions;
+  bar.replaceChildren(text, ...(sendError ? [el('span', 'tk-error', sendError)] : []), cancel, send);
+}
+/** Met à jour la barre sans reconstruire le panneau (pendant la saisie). */
+function updateSendBar() {
+  const bar = document.getElementById('tk-sendbar');
+  if (bar) fillSendBar(bar);
+}
+async function sendDecisions() {
+  const d = collectDecisions();
+  if (!describeDecisions(d).length) return;
+  const agentId = state.current;
+  try {
+    await api('POST', `/api/agents/${agentId}/ticket/decisions`, d);
+    const p = pendingFor();
+    p.specs.clear();
+    p.unknownQ.clear();
+    for (const id of Object.keys(d.answers)) drafts.delete(`${agentId}:${id}`);
+    for (const id of Object.keys(d.specs)) drafts.delete(`${agentId}:spec:${id}`);
+    sendError = '';
+  } catch (error) {
+    sendError = error.message;
+  }
+  render();
+}
+
 // ---------- Antécédents (repérage du sous-agent panel-scout) ----------
 
 /** « IM-30449 » → lien vers le ticket, sur le même Jira que le ticket suivi. */
@@ -421,14 +515,7 @@ function questions(list) {
   box.append(el('h4', null, open.length ? `Questions ouvertes (${open.length})` : 'Questions ouvertes : toutes répondues'));
   const ol = el('ol');
   const key = (q) => `${state.current}:${q.id}`;
-  const send = el('button', 'primary', '');
-  send.type = 'button';
-  const err = el('span', 'tk-error');
-  const refresh = () => {
-    const n = open.filter((q) => (drafts.get(key(q)) || '').trim()).length;
-    send.textContent = n ? `Envoyer les réponses (${n})` : 'Envoyer les réponses';
-    send.disabled = !n;
-  };
+  const refresh = updateSendBar;
   for (const q of items) {
     const li = el('li', `tk-question ${q.status === 'answered' ? 'answered' : 'open'}`);
     li.append(el('span', 'tk-q-text', q.text));
@@ -461,6 +548,7 @@ function questions(list) {
           b.onclick = () => {
             const picked = (drafts.get(key(q)) || '').trim() === o.label;
             drafts.set(key(q), picked ? '' : o.label); // un second clic retire le choix
+            pendingFor().unknownQ.delete(q.id);
             input.value = '';
             mark();
             refresh();
@@ -478,46 +566,29 @@ function questions(list) {
       const draft = drafts.get(key(q)) || '';
       input.value = q.options?.some((o) => o.label === draft) ? '' : draft;
       const grow = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight + 2}px`; };
-      input.oninput = () => { drafts.set(key(q), input.value); grow(); refresh(); };
+      input.oninput = () => { drafts.set(key(q), input.value); if (input.value.trim()) pendingFor().unknownQ.delete(q.id); grow(); refresh(); };
       input.onkeydown = (e) => {
         e.stopPropagation();
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); }
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendDecisions(); }
       };
       requestAnimationFrame(grow);
       li.append(input);
+      // « Je ne sais pas » : mis de côté comme une réponse, envoyé avec le reste.
+      const unknownQ = pendingFor().unknownQ;
       const dunno = el('button', 'tk-q-unknown', 'Je ne sais pas');
       dunno.type = 'button';
-      dunno.title = 'L’agent enquête (tickets Jira, historique du code) puis repose la question avec ce qu’il a trouvé, ou la tranche';
-      dunno.onclick = async () => {
-        dunno.disabled = true;
-        err.textContent = '';
-        try { await api('POST', `/api/agents/${state.current}/ticket/questions/${q.id}/unknown`); }
-        catch (error) { err.textContent = error.message; dunno.disabled = false; }
+      dunno.setAttribute('aria-pressed', String(unknownQ.has(q.id)));
+      dunno.title = 'À l’envoi, l’agent enquête (tickets Jira, historique du code) puis repose la question avec ce qu’il a trouvé, ou la tranche';
+      dunno.onclick = () => {
+        if (unknownQ.has(q.id)) unknownQ.delete(q.id);
+        else { unknownQ.add(q.id); drafts.delete(key(q)); }
+        render();
       };
       li.append(dunno);
     }
     ol.append(li);
   }
   box.append(ol);
-  if (open.length) {
-    send.title = 'Envoie toutes les réponses remplies à l’agent (⌘↵ depuis un champ)';
-    send.onclick = async () => {
-      const answers = Object.fromEntries(open.map((q) => [q.id, (drafts.get(key(q)) || '').trim()]).filter(([, a]) => a));
-      send.disabled = true;
-      err.textContent = '';
-      try {
-        await api('POST', `/api/agents/${state.current}/ticket/questions/answer`, { answers });
-        for (const id of Object.keys(answers)) drafts.delete(`${state.current}:${id}`);
-      } catch (error) {
-        err.textContent = error.message;
-        refresh();
-      }
-    };
-    refresh();
-    const actions = el('div', 'tk-q-actions');
-    actions.append(send, err);
-    box.append(actions);
-  }
   return box;
 }
 
@@ -529,17 +600,15 @@ function specs() {
   const valid = live.filter((s) => s.status !== 'proposed' && s.status !== 'modified').length;
   const sec = section('Specs', list.length ? `${valid}/${live.length} validées` : '');
   // Tout valider : les specs à valider ou modifiées, sauf celles que tu viens de contester (en attente de reformulation).
-  const pending = list.filter((s) => (s.status === 'proposed' || s.status === 'modified')
-    && !(s.history?.at(-1)?.by === 'utilisateur' && /^(contestée|à vérifier)/.test(String(s.history.at(-1).reason || ''))));
-  if (pending.length) {
-    const all = el('button', 'primary tk-validate-all', `✓ Tout valider (${pending.length})`);
+  // « Valider tout / le reste » : marque à valider les specs en attente sur lesquelles tu n'as rien décidé ;
+  // rien ne part avant « Envoyer à l'agent ».
+  const decided = pendingFor().specs;
+  const rest = awaitingSpecs().filter((s) => !decided.has(s.id));
+  if (rest.length) {
+    const all = el('button', 'tk-validate-all', `✓ Valider ${awaitingSpecs().length === rest.length ? 'tout' : 'le reste'} (${rest.length})`);
     all.type = 'button';
-    all.title = `Valider ${pending.map((s) => s.id).join(', ')} ; conteste d'abord celles qui ne vont pas`;
-    all.onclick = async () => {
-      all.disabled = true;
-      try { await api('POST', `/api/agents/${state.current}/ticket/specs/validate-all`); }
-      catch (err) { all.disabled = false; alert(err.message); }
-    };
+    all.title = `Marque ${rest.map((s) => s.id).join(', ')} comme validées ; l’envoi à l’agent se fait ensuite, en bas du panneau`;
+    all.onclick = () => { for (const x of rest) decided.set(x.id, { action: 'validate' }); render(); };
     sec.querySelector('h3').append(all);
   }
   if (!list.length) {
@@ -609,6 +678,12 @@ function specRow(s, repos) {
   const line = el('div', 'tk-spec-line');
   line.append(el('span', `tk-status ${s.status}`, icon), el('span', 'tk-id', s.id), el('span', 'tk-text', s.text));
   if (specInvestigating(s)) line.append(el('span', 'tk-investigating', '🔎 enquête'));
+  const d = pendingFor().specs.get(s.id);
+  if (d) {
+    const chip = el('span', `tk-decision ${d.action}`, DECISION[d.action]);
+    chip.title = `${DECISION_LONG[d.action]}${d.comment ? ` : ${d.comment}` : ''} — pas encore envoyé à l’agent`;
+    line.append(chip);
+  }
   main.append(line);
   main.title = `${s.id} · ${label}`;
   tr.append(main);
@@ -678,27 +753,34 @@ function specDetail(s, repos) {
     comment.onclick = (e) => e.stopPropagation();
     comment.onkeydown = (e) => e.stopPropagation();
     const err = el('span', 'tk-error');
-    const act = (action) => async (e) => {
+    // Valider, contester, « je ne sais pas » : la décision est mise de côté (un second clic l'annule) et part
+    // avec les autres par « Envoyer à l'agent » ; l'agent ne travaille pas à chaque clic.
+    const decided = pendingFor().specs;
+    const current = decided.get(s.id)?.action;
+    const act = (action) => (e) => {
       e.stopPropagation();
       err.textContent = '';
-      try {
-        await api('POST', `/api/agents/${state.current}/ticket/specs/${s.id}`, { action, comment: comment.value });
-        drafts.delete(`${state.current}:spec:${s.id}`);
-      }
-      catch (error) { err.textContent = error.message; }
+      const note = comment.value.trim();
+      if (current === action) decided.delete(s.id);
+      else if (action === 'contest' && !note) { err.textContent = 'Dis d’abord ce qui ne va pas, dans le champ.'; comment.focus(); return; }
+      else decided.set(s.id, { action, comment: note });
+      render();
     };
-    // Une seule action par spec : la contester (la validation se fait d'un coup, en tête de section).
-    comment.placeholder = 'Ce qui ne va pas dans cette spec…';
-    const contest = el('button', null, 'Contester');
-    contest.type = 'button';
-    contest.onclick = act('contest');
-    // « Je ne sais pas » : l'agent enquête (tickets, historique, code) avant de la reformuler ou de la justifier.
-    const unknown = el('button', null, 'Je ne sais pas');
-    unknown.type = 'button';
-    unknown.title = 'L’agent enquête (tickets Jira, historique du code) puis reformule la spec ou explique pourquoi elle tient';
-    unknown.onclick = act('unknown');
+    comment.placeholder = 'Un commentaire, ou ce qui ne va pas dans cette spec…';
+    comment.addEventListener('input', () => { const d = decided.get(s.id); if (d) { d.comment = comment.value.trim(); updateSendBar(); } });
+    const mk = (action, label, title) => {
+      const b = el('button', `tk-decide ${action}`, label);
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-pressed', String(current === action));
+      b.onclick = act(action);
+      return b;
+    };
+    actions.append(comment);
+    if (s.status === 'proposed' || s.status === 'modified') actions.append(mk('validate', '✓ Valider', 'Valider cette spec (envoyé avec le reste)'));
+    const unknown = mk('unknown', 'Je ne sais pas', 'L’agent enquêtera (tickets Jira, historique du code) puis reformulera la spec ou expliquera pourquoi elle tient');
     unknown.disabled = specInvestigating(s);
-    actions.append(comment, contest, unknown, err);
+    actions.append(mk('contest', 'Contester', 'Contester cette spec : dis ce qui ne va pas dans le champ'), unknown, err);
     td.append(actions);
   }
   tr.append(td);
