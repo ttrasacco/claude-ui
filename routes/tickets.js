@@ -8,7 +8,8 @@ const body = (c) => c.req.json().catch(() => ({}));
 // Ce que chaque étape doit produire (repris dans le message envoyé à l'agent quand on la lance ou relance).
 export const STEP_GOALS = {
   branch: 'crée ou vérifie la branche du ticket dans chaque dépôt concerné, et déclare-les dans le panneau.',
-  essence: 'relis le ticket (description, commentaires, liens) et réécris le résumé et les specs du panneau.',
+  essence: 'relis le ticket (description, commentaires, liens), relance le repérage des antécédents (sous-agent panel-scout, en arrière-plan) '
+    + 'et réécris le résumé et les specs du panneau ; intègre le repérage avant de me rendre la main pour validation.',
   plan: 'propose un plan d’exécution qui cite les specs couvertes, et renseigne la couverture prévue par dépôt ; attends mon accord.',
   dev: 'implémente ce qui reste à faire, en mettant à jour la couverture des specs au fil de l’eau.',
   mr: 'prépare ou mets à jour les MR de chaque dépôt ; montre-moi leur description avant de les créer.',
@@ -35,6 +36,12 @@ function kickoffMessage(ticket, kickoff) {
     + 'Commence par les étapes branch et essence : lis le ticket, crée les branches, puis remplis le panneau (résumé, specs, dépôts).';
 }
 
+/** Enquête demandée par « Je ne sais pas » (question ou spec). */
+const UNKNOWN_BRIEF = 'Enquête avant de me proposer quoi que ce soit : les tickets Jira d’origine et liés, ceux qui ont touché aux mêmes champs ou règles '
+  + '(bugs, incidents, retours en arrière), l’historique git des identifiants concernés (git log -S), et le code de tous les endroits qui appliquent la règle. '
+  + 'Ne lis jamais de données de production : si un comptage en base serait utile, propose la requête (comptages seulement, sans lire les valeurs). '
+  + 'Ajoute au résumé ce que tu as trouvé d’important.';
+
 export function ticketRoutes({ manager, tickets, jira }) {
   const agentOr404 = (c) => {
     const agent = manager.get(c.req.param('id'));
@@ -54,6 +61,7 @@ export function ticketRoutes({ manager, tickets, jira }) {
     ticket_set_info: (id, a) => ({ text: brief(tickets.setInfo(id, a)) }),
     ticket_set_summary: (id, a) => ({ text: brief(tickets.setSummary(id, a)) }),
     ticket_set_step: (id, a) => ({ text: brief(tickets.setStep(id, a)) }),
+    ticket_set_background: (id, a) => ({ text: brief(tickets.setBackground(id, a)) }),
     ticket_set_repo: (id, a) => ({ text: brief(tickets.setRepo(id, a)) }),
     spec_upsert: (id, a) => {
       const { ticket, spec } = tickets.upsertSpec(id, a);
@@ -146,6 +154,15 @@ export function ticketRoutes({ manager, tickets, jira }) {
         + 'Mets à jour les specs et le résumé en conséquence, puis retire de la liste les questions tranchées (ticket_set_summary).', 'ticket');
       return c.json(tickets.get(agent.id));
     })
+    // « Je ne sais pas » sur une question : l'agent enquête, puis la repose avec ce qu'il a trouvé (ou la tranche).
+    .post('/agents/:id/ticket/questions/:q/unknown', (c) => {
+      const agent = agentOr404(c);
+      const q = tickets.questionUnknown(agent.id, c.req.param('q'));
+      agent.send(`[ticket] Je ne sais pas répondre à ${q.id} « ${q.text} ». ${UNKNOWN_BRIEF}`
+        + ' Puis repose la question (ticket_set_summary, même texte) avec dans `checked` ce que tu as trouvé, ta recommandation en premier et dans `decider` qui peut trancher ; '
+        + 'ou, si l’enquête suffit à trancher, retire-la et mets les specs à jour en expliquant pourquoi.', 'ticket');
+      return c.json(tickets.get(agent.id));
+    })
     // « Tout valider » : les specs en attente d'un coup, un seul message à l'agent.
     .post('/agents/:id/ticket/specs/validate-all', (c) => {
       const agent = agentOr404(c);
@@ -166,6 +183,11 @@ export function ticketRoutes({ manager, tickets, jira }) {
         if (!note) throw new HTTPException(400, { message: 'dis ce qui ne va pas dans cette spec' });
         tickets.upsertSpec(agent.id, { id, status: 'modified', reason: `contestée : ${note}` }, 'utilisateur');
         agent.send(`[ticket] ${id} contestée par l'utilisateur : ${note}. Propose une nouvelle formulation (spec_upsert) ou explique pourquoi la garder.`, 'ticket');
+      } else if (action === 'unknown') {
+        tickets.upsertSpec(agent.id, { id, reason: `à vérifier : je ne sais pas si elle est juste${note ? ` (${note})` : ''}` }, 'utilisateur');
+        agent.send(`[ticket] Je ne sais pas si ${id} est juste${note ? ` (${note})` : ''}. ${UNKNOWN_BRIEF}`
+          + ` Puis reformule ${id} (spec_upsert, avec en reason ce que tu as trouvé) ou garde-la en expliquant dans reason pourquoi elle tient ; `
+          + 's’il reste une inconnue que seul quelqu’un d’autre peut lever, pose une question ouverte avec checked et decider.', 'ticket');
       } else {
         throw new HTTPException(400, { message: `action inconnue : ${action}` });
       }

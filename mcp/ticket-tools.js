@@ -39,6 +39,8 @@ export const TOOLS = [
             required: ['question'],
             properties: {
               question: { type: 'string' },
+              checked: { type: 'string', description: "Ce que tu as vérifié avant de poser la question (tickets, code, historique, avec les références) et ce qui reste inconnu. Obligatoire : une question sans recherche préalable n'a pas lieu d'être." },
+              decider: { type: 'string', description: "Qui peut trancher si l'utilisateur ne sait pas (ex. « Victor, rapporteur du ticket, avec une vraie carte de tiers payant »)." },
               options: {
                 type: 'array',
                 items: {
@@ -50,6 +52,33 @@ export const TOOLS = [
                   },
                 },
               },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'ticket_set_background',
+    description: "Antécédents du ticket, trouvés par le repérage (sous-agent panel-scout), affichés dans le résumé du panneau. "
+      + 'Chaque champ fourni remplace l’ancien. À appeler avec status running au début du repérage, puis done avec ce qui a été cherché et trouvé.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['running', 'done'] },
+        searched: { type: 'string', description: "Ce qui a été cherché, en markdown court : les recherches Jira (JQL, mots), les dépôts et identifiants passés dans l'historique git. Affiché même quand rien n'est trouvé." },
+        findings: {
+          type: 'array',
+          description: 'Ce qui a été trouvé ; vide si rien.',
+          items: {
+            type: 'object',
+            required: ['kind', 'title'],
+            properties: {
+              kind: { type: 'string', enum: ['risk', 'info'], description: 'risk : peut contredire ou faire échouer le ticket, à creuser. info : utile à savoir.' },
+              title: { type: 'string', description: 'En une phrase, ex. « La même limite a été ajoutée puis retirée en urgence (IM-30449) ».' },
+              detail: { type: 'string', description: "Ce qui s'est passé et en quoi ça touche ce ticket, 2 à 4 phrases, markdown." },
+              sources: { type: 'array', items: { type: 'string' }, description: 'Clés Jira, commits (dépôt@sha), fichiers.' },
+              specs: { type: 'array', items: { type: 'string' }, description: 'Specs concernées (S1…), si elles existent déjà.' },
             },
           },
         },

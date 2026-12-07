@@ -66,6 +66,7 @@ const jira = new JiraAssigned({
 });
 jira.refresh();
 const reviewerPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'panel-reviewer.md'), 'utf8');
+const scoutPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'panel-scout.md'), 'utf8');
 const ticketPrompt = fs.readFileSync(path.join(ROOT, 'claude', 'prompts', 'ticket-mode.md'), 'utf8');
 // Le nom du serveur d'outils porte une empreinte de leurs descriptions : claude garde dans une session la
 // description d'un outil déjà chargé, même reprise ; un nouveau nom l'oblige à lire la nouvelle.
@@ -96,6 +97,14 @@ manager.launchExtras = (agent) => {
           + 'À lancer avec pour seul prompt « Review du ticket <clé> ».',
         prompt: reviewerPrompt.replaceAll('{{SERVER}}', ticketServer),
         tools: ['Read', 'Grep', 'Glob', 'Bash', ...['ticket_get', 'spec_upsert', 'spec_set_coverage', 'ticket_set_step'].map((t) => `mcp__${ticketServer}__${t}`)],
+      },
+      // Repérage des antécédents (étape essence, en arrière-plan) : Jira et historique du code autour de ce que le
+      // ticket touche, une fois par ticket ; il écrit ce qu'il trouve dans le panneau.
+      'panel-scout': {
+        description: 'Repérage rapide des antécédents d’un ticket (tickets Jira passés, incidents, historique git des champs et règles touchés). '
+          + 'À lancer en arrière-plan avec pour seul prompt « Repérage du ticket <clé> ».',
+        prompt: scoutPrompt.replaceAll('{{SERVER}}', ticketServer),
+        tools: ['Read', 'Grep', 'Glob', 'Bash', ...ATLASSIAN_READ, ...['ticket_get', 'ticket_set_background'].map((t) => `mcp__${ticketServer}__${t}`)],
       },
     },
     mcpConfig: {

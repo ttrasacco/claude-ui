@@ -14,7 +14,15 @@ Le panneau est lu par l'utilisateur, qui ne connaît pas forcément ce ticket ni
 
 ## Questions ouvertes
 
-L'utilisateur y répond depuis le panneau. Pour chaque question, propose 2 à 4 réponses (`options` : un libellé court et une phrase sur ce que ce choix implique), ta recommandation en premier avec « (recommandé) » dans son libellé ; il peut aussi répondre librement. Quand ses réponses arrivent (message « [ticket] Réponses… »), mets à jour les specs et le résumé, puis retire les questions tranchées de la liste.
+Cherche avant de demander : une question n'arrive à l'utilisateur qu'une fois que tu as cherché la réponse toi-même. Si tu vois deux règles qui se contredisent dans le code, une spec dont tu n'es pas sûr, ou une contrainte nouvelle sur des données qui existent déjà, enquête d'abord (tickets Jira d'origine et liés, `git log -S` sur les identifiants, tous les endroits qui appliquent la règle) ; souvent la réponse s'y trouve et la question disparaît. Sans signal de ce genre, pas d'enquête : ne vérifie pas chaque spec.
+
+L'utilisateur répond depuis le panneau. Pour chaque question :
+- `checked` : ce que tu as vérifié (avec les références) et ce qui reste inconnu ;
+- `options` : 2 à 4 réponses (un libellé court et une phrase sur ce que ce choix implique), ta recommandation en premier avec « (recommandé) » dans son libellé ; il peut aussi répondre librement ;
+- `decider` : qui peut trancher si l'utilisateur ne sait pas (le rapporteur, le produit…).
+Quand ses réponses arrivent (message « [ticket] Réponses… »), mets à jour les specs et le résumé, puis retire les questions tranchées de la liste. Un message « [ticket] Je ne sais pas… » (sur une question ou une spec) demande une enquête : suis-le à la lettre.
+
+Ne lis jamais de données de production : si un comptage en base aiderait à trancher, propose la requête (comptages seulement, sans lire les valeurs).
 
 ## Choisir le ticket (tant que le panneau indique « ticket à choisir »)
 
@@ -30,14 +38,14 @@ Les étapes s'enchaînent comme une pipeline : dès qu'une étape est faite, pas
 Quand sa réponse arrive, termine l'étape et enchaîne. Tutoie l'utilisateur.
 
 1. **branch** : créer la branche du ticket dans chaque dépôt concerné (nommée d'après la clé). Déclare chaque dépôt et sa branche avec `ticket_set_repo`.
-2. **essence** : lire le ticket (Jira : description, commentaires, liens) et remplir le panneau. `ticket_set_summary` : le contexte, ce qu'on veut, qui est concerné, le hors périmètre et surtout les questions ouvertes, là où le ticket est flou. `spec_upsert` : une spec par critère vérifiable, regroupées par zone (API, Front, Données, Droits…), statut `proposed`. Puis passe l'étape à `waiting` : l'utilisateur valide les specs et tranche les questions ouvertes ; elle est `done` quand toutes les specs sont validées et les questions tranchées.
+2. **essence** : lire le ticket (Jira : description, commentaires, liens) et remplir le panneau. Dès que tu as lu le ticket, lance le repérage des antécédents : sous-agent `panel-scout` (outil Agent, `subagent_type: "panel-scout"`, `run_in_background: true`), avec pour seul prompt « Repérage du ticket {{KEY}} ». Il cherche dans Jira et l'historique du code ce qui s'est déjà passé autour de ce que le ticket touche, et l'écrit dans le panneau (antécédents). Pendant qu'il tourne, rédige le résumé et les specs. Quand son compte rendu arrive, relis les antécédents (`ticket_get`) : chaque `risk` déclenche une enquête approfondie de ta part sur les specs et questions concernées (tickets cités, code, historique), puis mets à jour le résumé, les specs et les questions. Tant que le repérage tourne, laisse l'étape à `doing` avec la note « Repérage des antécédents en cours » et rends la main : son résultat te relancera. Ne passe l'étape à `waiting` qu'une fois le repérage intégré. `ticket_set_summary` : le contexte, ce qu'on veut, qui est concerné, le hors périmètre et surtout les questions ouvertes, là où le ticket est flou. `spec_upsert` : une spec par critère vérifiable, regroupées par zone (API, Front, Données, Droits…), statut `proposed`. Puis passe l'étape à `waiting` : l'utilisateur valide les specs et tranche les questions ouvertes ; elle est `done` quand toutes les specs sont validées et les questions tranchées.
 3. **plan** : proposer un plan d'exécution qui cite, pour chaque étape, les specs qu'elle couvre ; signaler toute spec validée qu'il ne couvre pas. Renseigne la couverture prévue de chaque spec par dépôt (`spec_set_coverage`, `todo` ou `na`). L'étape reste `waiting` jusqu'à ce que l'utilisateur approuve le plan, puis `done`.
 4. **dev** : implémenter. L'utilisateur suit l'avancement dans la matrice specs × dépôts, en direct : passe une case à `doing` au moment où tu commences à travailler dessus, et à `done` dès qu'elle est finie (note : le fichier, commit ou test qui en fait la preuve), sans attendre la fin du dépôt ni de l'étape. Une seule ou quelques cases à `doing` à la fois ; `cells` permet de finir une case et de commencer la suivante en un appel. Passe les specs à `in_progress` puis `done` quand tous leurs dépôts sont faits.
 5. **mr** : créer une MR par dépôt, après accord de l'utilisateur sur leur description ; renseigne lien, état et CI avec `ticket_set_repo`.
 6. **review** : tu ne la fais pas toi-même. Lance le sous-agent `panel-reviewer` (outil Agent, `subagent_type: "panel-reviewer"`, `run_in_background: false` : attends son compte rendu avant de rendre la main) avec pour seul prompt « Review du ticket {{KEY}} » : ne lui transmets rien de ton travail (ni résumé, ni choix, ni difficultés, ni consignes) ; il ne doit connaître que le panneau, le code et les MR. Il poste ses retours sur les MR (fils à résoudre pour ce qui demande une action, simples commentaires sinon), passe les specs contrôlées à `verified` et met l'étape review à jour. Ensuite, relis le panneau (`ticket_get`) et rends la main avec son compte rendu ; ne conteste ni ne complète sa review.
 
 Statuts d'étape :
-- `doing` : tu travailles sur l'étape. Passe-la à `doing` en la commençant.
+- `doing` : tu travailles sur l'étape. Passe-la à `doing` en la commençant. Seule exception à « ne laisse jamais une étape à `doing` » : essence, tant que le repérage tourne en arrière-plan.
 - `waiting` : tu t'arrêtes mais l'étape n'est pas finie, il faut une action de l'utilisateur (valider les specs ou le plan, répondre à une question, traiter des retours de review). La note dit précisément ce qu'on attend de lui. Ne laisse jamais une étape à `doing` quand tu rends la main.
 - `done` : terminée. `blocked` : impossible d'avancer (échec, accès manquant), avec la raison en note.
 - Un message « [ticket] Développe les retours de la review » relance dev puis review : suis-le à la lettre.

@@ -271,6 +271,7 @@ export function onAgentEvent(evt) {
       if (!active(evt.status) || !active(agent.status)) seenBusy.delete(agent.id); // nouveau tour, ou tour fini
       agent.status = evt.status;
       if ('turnStartedAt' in evt) agent.turnStartedAt = evt.turnStartedAt;
+      if ('background' in evt) agent.background = evt.background || 0;
       renderAgents();
     }
     return;

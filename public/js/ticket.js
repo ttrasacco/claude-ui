@@ -23,8 +23,8 @@ const STEP_ICON = { todo: '○', doing: '◌', waiting: '◐', done: '●', bloc
  */
 function shownStatus(s) {
   if (s.status !== 'doing') return s.status;
-  const status = currentAgent()?.status;
-  return status === 'busy' || status === 'starting' ? 'doing' : 'waiting';
+  const agent = currentAgent();
+  return agent?.status === 'busy' || agent?.status === 'starting' || agent?.background ? 'doing' : 'waiting';
 }
 function shownNote(s) {
   if (s.status !== 'doing' || shownStatus(s) === 'doing') return s.note || '';
@@ -154,7 +154,7 @@ function setTab(id) {
 }
 
 function tabs(active) {
-  const openQuestions = (ticket.summary?.questions || []).filter((q) => typeof q === 'string' || q.status !== 'answered').length;
+  const openQuestions = (ticket.summary?.questions || []).filter((q) => typeof q === 'string' || (q.status !== 'answered' && q.status !== 'investigating')).length;
   const toValidate = (ticket.specs || []).filter((x) => x.status === 'proposed' || x.status === 'modified').length;
   const threadsOpen = reviewThreads()?.open || 0;
   const badges = {
@@ -309,7 +309,7 @@ const expanded = new Set(); // contextes dépliés (« Lire la suite »)
 function summary() {
   const sec = section('Résumé');
   const s = ticket.summary || {};
-  if (!s.context && !s.goal && !s.who && !s.outOfScope && !s.questions?.length) {
+  if (!s.context && !s.goal && !s.who && !s.outOfScope && !s.questions?.length && !ticket.background) {
     sec.append(el('p', 'tk-empty', 'L’agent le remplira à l’étape « essence », à partir du ticket.'));
     return sec;
   }
@@ -341,8 +341,64 @@ function summary() {
   part('Qui est concerné', s.who, 'who');
   part('Hors périmètre', s.outOfScope, 'out');
   sec.append(parts);
+  if (ticket.background) sec.append(background(ticket.background));
   if (s.questions?.length) sec.append(questions(s.questions));
   return sec;
+}
+
+// ---------- Antécédents (repérage du sous-agent panel-scout) ----------
+
+/** « IM-30449 » → lien vers le ticket, sur le même Jira que le ticket suivi. */
+function sourceLink(src) {
+  const base = ticket.url?.match(/^https?:\/\/[^/]+/)?.[0];
+  const key = src.match(/^[A-Z][A-Z0-9]+-\d+$/)?.[0];
+  if (!base || !key) return el('code', 'tk-source', src);
+  const a = el('a', 'tk-source', key);
+  a.href = `${base}/browse/${key}`;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+
+function background(b) {
+  const box = el('div', `tk-background ${b.status}`);
+  const risks = (b.findings || []).filter((f) => f.kind === 'risk');
+  const h = el('h4');
+  h.textContent = b.status === 'running' ? 'Antécédents : repérage en cours…'
+    : !b.findings?.length ? 'Antécédents : rien trouvé'
+      : `Antécédents${risks.length ? ` · ${risks.length} risque${risks.length > 1 ? 's' : ''}` : ''}`;
+  box.append(h);
+  if (b.status === 'running') {
+    box.append(el('p', 'tk-bg-note', 'Un sous-agent cherche dans Jira et dans l’historique du code ce qui s’est déjà passé autour de ce que le ticket touche. Attends son résultat avant de valider les specs.'));
+  }
+  for (const f of [...(b.findings || [])].sort((x, y) => (x.kind === 'risk' ? 0 : 1) - (y.kind === 'risk' ? 0 : 1))) {
+    const item = el('div', `tk-finding ${f.kind}`);
+    const head = el('div', 'tk-finding-head');
+    head.append(el('span', 'tk-finding-icon', f.kind === 'risk' ? '⚠' : 'ℹ'), el('span', 'tk-finding-title', f.title));
+    for (const id of f.specs || []) head.append(el('span', 'tk-finding-spec', id));
+    item.append(head);
+    if (f.detail) {
+      const body = el('div', 'tk-finding-detail');
+      fillMarkdown(body, f.detail);
+      item.append(body);
+    }
+    if (f.sources?.length) {
+      const src = el('div', 'tk-finding-sources');
+      for (const x of f.sources) src.append(sourceLink(x));
+      item.append(src);
+    }
+    box.append(item);
+  }
+  // Ce qui a été cherché, même (surtout) quand rien n'est trouvé : la vérification a bien eu lieu.
+  if (b.searched) {
+    const d = el('details', 'tk-bg-searched');
+    d.append(el('summary', null, 'Ce qui a été cherché'));
+    const body = el('div', 'tk-part-body');
+    fillMarkdown(body, b.searched);
+    d.append(body);
+    box.append(d);
+  }
+  return box;
 }
 
 // ---------- Questions ouvertes : y répondre depuis le panneau ----------
@@ -360,7 +416,7 @@ function keepDraft(input, key) {
 
 function questions(list) {
   const items = list.map((q, i) => (typeof q === 'string' ? { id: `Q${i + 1}`, text: q, status: 'open' } : q));
-  const open = items.filter((q) => q.status !== 'answered');
+  const open = items.filter((q) => q.status !== 'answered' && q.status !== 'investigating');
   const box = el('div', 'tk-questions');
   box.append(el('h4', null, open.length ? `Questions ouvertes (${open.length})` : 'Questions ouvertes : toutes répondues'));
   const ol = el('ol');
@@ -376,8 +432,19 @@ function questions(list) {
   for (const q of items) {
     const li = el('li', `tk-question ${q.status === 'answered' ? 'answered' : 'open'}`);
     li.append(el('span', 'tk-q-text', q.text));
+    if (q.checked) {
+      const d = el('details', 'tk-q-checked');
+      d.append(el('summary', null, 'Ce que l’agent a vérifié'));
+      const body = el('div', 'tk-part-body');
+      fillMarkdown(body, q.checked);
+      d.append(body);
+      li.append(d);
+    }
+    if (q.decider && q.status !== 'answered') li.append(el('div', 'tk-q-decider', `Qui peut trancher : ${q.decider}`));
     if (q.status === 'answered') {
       li.append(el('div', 'tk-q-answer', `✓ ${q.answer}`));
+    } else if (q.status === 'investigating') {
+      li.append(el('div', 'tk-q-investigating', '🔎 L’agent enquête : il reviendra avec ce qu’il a trouvé et sa recommandation.'));
     } else {
       // Réponses proposées par l'agent (comme son questionnaire) : un clic choisit ; « Autre… » pour répondre librement.
       const input = el('textarea', 'tk-q-input');
@@ -418,6 +485,16 @@ function questions(list) {
       };
       requestAnimationFrame(grow);
       li.append(input);
+      const dunno = el('button', 'tk-q-unknown', 'Je ne sais pas');
+      dunno.type = 'button';
+      dunno.title = 'L’agent enquête (tickets Jira, historique du code) puis repose la question avec ce qu’il a trouvé, ou la tranche';
+      dunno.onclick = async () => {
+        dunno.disabled = true;
+        err.textContent = '';
+        try { await api('POST', `/api/agents/${state.current}/ticket/questions/${q.id}/unknown`); }
+        catch (error) { err.textContent = error.message; dunno.disabled = false; }
+      };
+      li.append(dunno);
     }
     ol.append(li);
   }
@@ -453,7 +530,7 @@ function specs() {
   const sec = section('Specs', list.length ? `${valid}/${live.length} validées` : '');
   // Tout valider : les specs à valider ou modifiées, sauf celles que tu viens de contester (en attente de reformulation).
   const pending = list.filter((s) => (s.status === 'proposed' || s.status === 'modified')
-    && !(s.history?.at(-1)?.by === 'utilisateur' && String(s.history.at(-1).reason || '').startsWith('contestée')));
+    && !(s.history?.at(-1)?.by === 'utilisateur' && /^(contestée|à vérifier)/.test(String(s.history.at(-1).reason || ''))));
   if (pending.length) {
     const all = el('button', 'primary tk-validate-all', `✓ Tout valider (${pending.length})`);
     all.type = 'button';
@@ -531,6 +608,7 @@ function specRow(s, repos) {
   const main = el('td', 'tk-spec-main');
   const line = el('div', 'tk-spec-line');
   line.append(el('span', `tk-status ${s.status}`, icon), el('span', 'tk-id', s.id), el('span', 'tk-text', s.text));
+  if (specInvestigating(s)) line.append(el('span', 'tk-investigating', '🔎 enquête'));
   main.append(line);
   main.title = `${s.id} · ${label}`;
   tr.append(main);
@@ -556,6 +634,9 @@ function specRow(s, repos) {
   tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.onclick(); } };
   return tr;
 }
+
+/** L'utilisateur a dit « je ne sais pas » sur cette spec et l'agent n'y a pas encore répondu. */
+const specInvestigating = (s) => s.history?.at(-1)?.by === 'utilisateur' && String(s.history.at(-1).reason || '').startsWith('à vérifier');
 
 function specDetail(s, repos) {
   const tr = el('tr', 'tk-detail');
@@ -611,7 +692,13 @@ function specDetail(s, repos) {
     const contest = el('button', null, 'Contester');
     contest.type = 'button';
     contest.onclick = act('contest');
-    actions.append(comment, contest, err);
+    // « Je ne sais pas » : l'agent enquête (tickets, historique, code) avant de la reformuler ou de la justifier.
+    const unknown = el('button', null, 'Je ne sais pas');
+    unknown.type = 'button';
+    unknown.title = 'L’agent enquête (tickets Jira, historique du code) puis reformule la spec ou explique pourquoi elle tient';
+    unknown.onclick = act('unknown');
+    unknown.disabled = specInvestigating(s);
+    actions.append(comment, contest, unknown, err);
     td.append(actions);
   }
   tr.append(td);
