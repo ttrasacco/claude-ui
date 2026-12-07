@@ -617,7 +617,12 @@ function specs() {
   const list = ticket.specs || [];
   const live = list.filter((s) => s.status !== 'dropped');
   const valid = live.filter((s) => s.status !== 'proposed' && s.status !== 'modified').length;
-  const sec = section('Specs', list.length ? `${valid}/${live.length} validées` : '');
+  const sec = section('Specs');
+  // Compteur et « Valider tout » : dans la cellule d'angle de la matrice, qui reste visible au défilement ;
+  // seulement tant que les specs se décident (essence pas terminée).
+  const corner = el('div', 'tk-corner');
+  const deciding = ticket.steps?.essence?.status !== 'done';
+  if (deciding && list.length) corner.append(el('span', 'tk-count', `${valid}/${live.length} validées`));
   // Tout valider : les specs à valider ou modifiées, sauf celles que tu viens de contester (en attente de reformulation).
   // « Valider tout / le reste » : marque à valider les specs en attente sur lesquelles tu n'as rien décidé ;
   // rien ne part avant « Envoyer à l'agent ».
@@ -628,7 +633,7 @@ function specs() {
     all.type = 'button';
     all.title = `Marque ${rest.map((s) => s.id).join(', ')} comme validées ; l’envoi à l’agent se fait ensuite, en bas du panneau`;
     all.onclick = () => { for (const x of rest) decided.set(x.id, { action: 'validate' }); render(); };
-    sec.querySelector('h3').append(all);
+    corner.append(all);
   }
   if (!list.length) {
     sec.append(el('p', 'tk-empty', 'Aucune spec pour l’instant.'));
@@ -637,7 +642,9 @@ function specs() {
   const repos = (ticket.repos || []).map((r) => r.name);
   const table = el('table', 'tk-matrix');
   const head = el('tr');
-  head.append(el('th', 'tk-spec-h', ''));
+  const cornerCell = el('th', 'tk-spec-h');
+  cornerCell.append(corner);
+  head.append(cornerCell);
   for (const r of repos) {
     // Avancement du dépôt : cases faites sur les cases qui le concernent (hors « non concerné »).
     const cells = list.filter((s) => s.status !== 'dropped').map((s) => s.coverage?.[r]).filter((c) => c && c.status !== 'na');
@@ -665,7 +672,7 @@ function specs() {
   const thead = el('thead');
   thead.append(head);
   table.append(thead);
-  const body = el('tbody');
+
   // Une fois l'essence terminée, seules les specs retenues (celles que l'agent développe) sont affichées ;
   // les abandonnées restent consultables sur demande.
   const essenceDone = ticket.steps?.essence?.status === 'done';
@@ -678,18 +685,21 @@ function specs() {
     if (!zones.has(s.zone)) zones.set(s.zone, []);
     zones.get(s.zone).push(s);
   }
+  // Un tbody par zone : son titre reste collé sous les en-têtes tant qu'on est dans la zone, puis le titre de la
+  // zone suivante le remplace.
   for (const [zone, items] of zones) {
+    const group = el('tbody', 'tk-zone-group');
     const tr = el('tr', 'tk-zone');
     const td = el('td', null, zone);
     td.colSpan = repos.length + 1;
     tr.append(td);
-    body.append(tr);
+    group.append(tr);
     for (const s of items) {
-      body.append(specRow(s, repos));
-      if (openSpec === s.id) body.append(specDetail(s, repos));
+      group.append(specRow(s, repos));
+      if (openSpec === s.id) group.append(specDetail(s, repos));
     }
+    table.append(group);
   }
-  table.append(body);
   const wrap = el('div', 'tk-matrix-wrap');
   wrap.append(table);
   sec.append(wrap);
