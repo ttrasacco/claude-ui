@@ -1221,7 +1221,9 @@ aside header .side-actions { flex: none; display: flex; align-items: center; }
 /* Matrice des specs : la ligne des dépôts et le titre de la zone en cours restent visibles au défilement */
 /* -15px : recouvre d'un pixel le bas de l'en-tête du panneau (arrondis), pour qu'aucun texte ne passe entre les deux */
 .tk-matrix thead th { position: sticky; top: calc(var(--tk-top-h, 0px) - 15px); z-index: 2; background: var(--panel); padding-top: 12px; padding-bottom: 8px; box-shadow: inset 0 -1px 0 var(--border), 0 -2px 0 var(--panel); vertical-align: bottom; }
-.tk-zone td { position: sticky; top: calc(var(--tk-top-h, 0px) - 15px + var(--tk-thead-h, 0px)); z-index: 1; background: var(--panel); padding-top: 12px; padding-bottom: 6px; box-shadow: inset 0 -1px 0 var(--border); }
+.tk-zone td { position: sticky; top: calc(var(--tk-top-h, 0px) - 16px + var(--tk-thead-h, 0px)); z-index: 1; background: var(--panel); padding-top: 12px; padding-bottom: 6px; box-shadow: inset 0 -1px 0 var(--border), 0 -3px 0 var(--panel); }
+/* La matrice démarre juste sous l'en-tête du panneau, là où ses en-têtes se collent : pas d'espace vide à faire défiler */
+#ticket-panel > .tk-specs { margin-top: -18px; }
 .tk-corner { display: flex; align-items: center; gap: 10px; min-height: 24px; font-weight: 500; }
 .tk-corner .tk-count { font-size: 11.5px; color: var(--muted); }
 .tk-corner .tk-validate-all { height: 24px; padding: 0 10px; font-size: 11.5px; background: none; border: 1px solid color-mix(in srgb, var(--ok) 50%, var(--border)); color: var(--ok); border-radius: var(--r-sm); cursor: pointer; }

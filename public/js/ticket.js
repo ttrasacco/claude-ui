@@ -152,8 +152,9 @@ function stickyOffsets(top) {
 }
 function measureSticky() {
   if (!stickyTop) return;
-  panel.style.setProperty('--tk-top-h', `${stickyTop.offsetHeight}px`);
-  panel.style.setProperty('--tk-thead-h', `${panel.querySelector('.tk-matrix thead')?.offsetHeight || 0}px`);
+  // Hauteurs exactes (fractionnaires) : un arrondi laisserait passer une ligne de texte entre deux bandes collantes.
+  panel.style.setProperty('--tk-top-h', `${stickyTop.getBoundingClientRect().height}px`);
+  panel.style.setProperty('--tk-thead-h', `${panel.querySelector('.tk-matrix thead')?.getBoundingClientRect().height || 0}px`);
 }
 
 // ---------- Onglets sous la pipeline : Résumé, Specs, Dépôts et MR ----------
@@ -618,6 +619,7 @@ function specs() {
   const live = list.filter((s) => s.status !== 'dropped');
   const valid = live.filter((s) => s.status !== 'proposed' && s.status !== 'modified').length;
   const sec = section('Specs');
+  sec.classList.add('tk-specs');
   // Compteur et « Valider tout » : dans la cellule d'angle de la matrice, qui reste visible au défilement ;
   // seulement tant que les specs se décident (essence pas terminée).
   const corner = el('div', 'tk-corner');
