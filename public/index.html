@@ -23,7 +23,10 @@
         <button type="button" id="notify-toggle" class="icon subtle" aria-pressed="false" aria-label="Notifications">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11.5V7.2a4 4 0 0 1 8 0v4.3l1.2 1.3H2.8z"/><path d="M6.6 14a1.5 1.5 0 0 0 2.8 0"/></svg>
         </button>
-        <button id="new-agent" class="primary">+ Agent</button>
+        <div class="split-btn">
+          <button type="button" id="new-agent-quick" class="primary" aria-label="Nouvelle session" title="Nouvelle session, avec les paramètres par défaut">+</button>
+          <button type="button" id="new-agent" class="primary" aria-label="Nouvel agent : template ou formulaire" title="Nouvel agent : partir d’un template ou régler ses paramètres">▾</button>
+        </div>
       </div>
     </header>
     <div id="ticket-start" class="combo">

@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { openDialog } from './dialog.js';
 import { $ } from './dom.js';
 import { currentAgent } from './state.js';
+import { refreshAgents, selectAgent } from './agents.js';
 
 // ---------- Templates : agents préfaits ----------
 // « + Agent » ouvre d'abord un choix : partir de zéro ou d'un template. Le template
@@ -93,8 +94,24 @@ function openSaveDialog() {
   saveForm.elements.name.select();
 }
 
+/** « + » : une session tout de suite, avec les paramètres par défaut (nom, dossier, modèle…). */
+async function quickSession() {
+  const btn = $('#new-agent-quick');
+  btn.disabled = true;
+  try {
+    const agent = await api('POST', '/api/agents', {});
+    await refreshAgents();
+    selectAgent(agent.id);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 export function bindTemplates() {
   $('#new-agent').onclick = openChooser;
+  $('#new-agent-quick').onclick = quickSession;
   $('#new-agent-cancel').onclick = () => chooser.close();
   $('#save-template').onclick = openSaveDialog;
   $('#template-cancel').onclick = () => saveDialog.close();

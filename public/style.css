@@ -1210,3 +1210,11 @@ code.tk-source { color: var(--muted); }
 .tk-decide.unknown[aria-pressed="true"], .tk-q-unknown[aria-pressed="true"] { color: var(--run); border-color: var(--run); border-style: dashed; background: color-mix(in srgb, var(--run) 12%, transparent); }
 .tk-section h3 .tk-validate-all { background: none; border: 1px solid color-mix(in srgb, var(--ok) 50%, var(--border)); color: var(--ok); border-radius: var(--r-sm); cursor: pointer; }
 .tk-spec-line .tk-decision, .tk-spec-line .tk-investigating { grid-column: 3; justify-self: start; margin-left: 0; }
+/* « + » (session rapide) et « ▾ » (template ou formulaire) collés */
+.split-btn { display: inline-flex; flex: none; }
+.split-btn button { height: 28px; padding: 0 9px; font-size: 15px; line-height: 1; }
+.split-btn button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; padding: 0 11px; font-size: 17px; }
+.split-btn button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, #000 22%, transparent); font-size: 11px; padding: 0 7px; }
+aside header { min-width: 0; }
+aside header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+aside header .side-actions { flex: none; display: flex; align-items: center; }
