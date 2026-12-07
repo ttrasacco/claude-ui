@@ -907,7 +907,7 @@ a.tk-key:hover { text-decoration: underline; }
 .tk-q-actions button { height: 28px; font-size: 12.5px; }
 
 /* Matrice specs × dépôts */
-.tk-matrix-wrap { overflow-x: auto; }
+.tk-matrix-wrap { overflow-x: clip; } /* pas de conteneur de défilement : les en-têtes restent collants */
 .tk-matrix { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tk-matrix th { font-size: 11px; font-weight: 600; color: var(--muted); padding: 0 4px 6px; text-align: center; white-space: nowrap; }
 .tk-matrix .tk-spec-h { text-align: left; }
@@ -1218,3 +1218,7 @@ code.tk-source { color: var(--muted); }
 aside header { min-width: 0; }
 aside header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 aside header .side-actions { flex: none; display: flex; align-items: center; }
+/* Matrice des specs : la ligne des dépôts et le titre de la zone en cours restent visibles au défilement */
+.tk-matrix thead th { position: sticky; top: calc(var(--tk-top-h, 0px) - 14px); z-index: 2; background: var(--panel); }
+.tk-zone td { position: sticky; top: calc(var(--tk-top-h, 0px) - 14px + var(--tk-thead-h, 0px)); z-index: 1; background: var(--panel); }
+.tk-show-dropped { margin-top: 8px; }

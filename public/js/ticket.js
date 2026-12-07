@@ -129,12 +129,31 @@ function render() {
   top.append(head(), steps(), tabs(tab));
   const content = { summary, specs, mrs }[tab]();
   panel.replaceChildren(top, ...(openStep ? [stepCard(openStep)] : []), content, sendBar());
+  stickyOffsets(top);
   panel.scrollTop = tab === lastTab ? scroll : 0;
   lastTab = tab;
   if (focus) {
     const again = panel.querySelector(`[data-focus-key="${CSS.escape(focus.key)}"]`);
     if (again) { again.focus({ preventScroll: true }); again.setSelectionRange?.(focus.start, focus.end); }
   }
+}
+
+// Les en-têtes de la matrice des specs restent visibles sous l'en-tête du panneau (lui-même collant) :
+// on donne au CSS la hauteur de l'en-tête et de la ligne des dépôts, qui varient avec la largeur.
+const sizes = new ResizeObserver(() => measureSticky());
+let stickyTop = null;
+function stickyOffsets(top) {
+  sizes.disconnect();
+  stickyTop = top;
+  sizes.observe(top);
+  const thead = panel.querySelector('.tk-matrix thead');
+  if (thead) sizes.observe(thead);
+  measureSticky();
+}
+function measureSticky() {
+  if (!stickyTop) return;
+  panel.style.setProperty('--tk-top-h', `${stickyTop.offsetHeight}px`);
+  panel.style.setProperty('--tk-thead-h', `${panel.querySelector('.tk-matrix thead')?.offsetHeight || 0}px`);
 }
 
 // ---------- Onglets sous la pipeline : Résumé, Specs, Dépôts et MR ----------
@@ -647,9 +666,15 @@ function specs() {
   thead.append(head);
   table.append(thead);
   const body = el('tbody');
+  // Une fois l'essence terminée, seules les specs retenues (celles que l'agent développe) sont affichées ;
+  // les abandonnées restent consultables sur demande.
+  const essenceDone = ticket.steps?.essence?.status === 'done';
+  const dropped = list.filter((s) => s.status === 'dropped');
+  const showDropped = !essenceDone || showingDropped.has(state.current);
+  const shown = showDropped ? list : list.filter((s) => s.status !== 'dropped');
   // Regroupées par zone, dans l'ordre d'apparition.
   const zones = new Map();
-  for (const s of list) {
+  for (const s of shown) {
     if (!zones.has(s.zone)) zones.set(s.zone, []);
     zones.get(s.zone).push(s);
   }
@@ -668,8 +693,18 @@ function specs() {
   const wrap = el('div', 'tk-matrix-wrap');
   wrap.append(table);
   sec.append(wrap);
+  if (essenceDone && dropped.length) {
+    const more = el('button', 'tk-more tk-show-dropped', showDropped
+      ? `Masquer les specs abandonnées (${dropped.length})`
+      : `Afficher les specs abandonnées (${dropped.length})`);
+    more.type = 'button';
+    more.onclick = () => { showDropped ? showingDropped.delete(state.current) : showingDropped.add(state.current); render(); };
+    sec.append(more);
+  }
   return sec;
 }
+
+const showingDropped = new Set(); // sessions où l'on affiche aussi les specs abandonnées (après l'essence)
 
 function specRow(s, repos) {
   const tr = el('tr', `tk-spec ${s.status}${openSpec === s.id ? ' open' : ''}`);
