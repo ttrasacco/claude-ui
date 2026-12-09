@@ -5,6 +5,7 @@ puis dialogue en JSON, une ligne par message :
 
   stdin  ← {"cmd": "play", "id": "<id>", "text": "..."}   coupe la lecture en cours et lit le texte
            {"cmd": "stop"}
+           {"cmd": "pause"} | {"cmd": "resume"}   mettre en pause / reprendre la lecture en cours
            {"cmd": "seek", "to": 42.0} | {"cmd": "seek", "delta": -10}   se déplacer dans la lecture en cours
            {"cmd": "speed", "value": 1.25}   vitesse de lecture (0.75 à 2), sans changer la hauteur de la voix
            {"cmd": "render", "id": "<id>", "text": "...", "path": "/…/x.wav"}   synthèse vers un fichier, sans lecture
@@ -13,6 +14,7 @@ puis dialogue en JSON, une ligne par message :
            {"type": "sentence", "id": ..., "index": 0, "total": 5}
            {"type": "progress", "id": ..., "position": 12.3, "buffered": 40.1, "total": 95.0, "final": false}
            {"type": "done", "id": ...} | {"type": "stopped", "id": ...}
+           {"type": "paused", "id": ...} | {"type": "resumed", "id": ...}
            {"type": "error", "id": ..., "message": "..."}
            {"type": "rendered", "id": ..., "path": "..."} | {"type": "render_error", "id": ..., "message": "..."}
 
@@ -124,6 +126,7 @@ class Player:
         self.gen = 0
         self.seek_to: tuple[str, float] | None = None  # déplacement demandé, appliqué par la lecture en cours
         self.current: str | None = None
+        self.paused = False  # la lecture en cours attend ; la génération, elle, continue
         self.lock = threading.Lock()
         self.synth_lock = threading.Lock()  # le modèle n'est appelé que par un thread à la fois
         self.audio_lock = threading.Lock()  # un seul flux audio ouvert à la fois
@@ -155,12 +158,22 @@ class Player:
             gen = self.gen
             self.current = msg_id
             self.seek_to = None
+            self.paused = False
         threading.Thread(target=self._session, args=(gen, msg_id, text, cache), daemon=True).start()
 
     def stop(self) -> None:
         with self.lock:
             self._interrupt()
             self.gen += 1
+            self.paused = False
+
+    def pause(self, paused: bool) -> None:
+        """Met en pause ou reprend la lecture en cours (sans effet s'il n'y en a pas)."""
+        with self.lock:
+            if self.current is None or self.paused == paused:
+                return
+            self.paused = paused
+            emit(type="paused" if paused else "resumed", id=self.current)
 
     def seek(self, to: float | None = None, delta: float | None = None) -> None:
         """Se déplacer dans la lecture en cours : à `to` secondes, ou de `delta` secondes (temps du message à 1×)."""
@@ -292,6 +305,9 @@ class Player:
                         cursor = int(min(max(0.0, target) * sr, limit))
                         stretcher = None  # repart proprement au nouvel endroit
                         progress(force=True)
+                    if self.paused:
+                        time.sleep(0.05)  # en pause : plus rien n'est écrit vers la carte son
+                        continue
                     if cursor >= buf.length:
                         if state["done"]:
                             break
@@ -405,6 +421,8 @@ def main() -> None:
             player.seek(cmd.get("to"), cmd.get("delta"))
         elif cmd.get("cmd") == "stop":
             player.stop()
+        elif cmd.get("cmd") in ("pause", "resume"):
+            player.pause(cmd.get("cmd") == "pause")
         elif cmd.get("cmd") == "speed":
             try:
                 player.speed = min(2.0, max(0.75, float(cmd.get("value", 1))))

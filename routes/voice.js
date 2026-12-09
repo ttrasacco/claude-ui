@@ -11,6 +11,8 @@ export function voiceRoutes(voice, sharing) {
     .post('/play/:id', (c) => c.json(voice.play(c.req.param('id'))))
     .post('/prev', (c) => c.json(voice.prev(c.req.query('agent'))))
     .post('/stop', (c) => c.json(voice.stop()))
+    .post('/pause', (c) => c.json(voice.pause()))
+    .post('/resume', (c) => c.json(voice.resume()))
     .post('/seek', async (c) => c.json(voice.seek(await c.req.json().catch(() => ({})))))
     .post('/speed', async (c) => c.json(voice.setSpeed((await c.req.json().catch(() => ({}))).speed)))
     .get('/status', (c) => c.json(voice.snapshot()))

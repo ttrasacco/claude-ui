@@ -111,7 +111,7 @@ function renderMessages() {
       for (const m of g.list) ul.append(item(m));
     }
   }
-  $('#voice-play').title = scoped() ? 'Lire le dernier message de cette conversation' : 'Lire le dernier message';
+  renderPlayButton();
   $('#voice-prev').title = scoped() ? 'Message précédent de cette conversation' : 'Message précédent';
   highlightCurrent();
 }
@@ -139,18 +139,21 @@ function renderStatus() {
   let text; let cls;
   if (engine.state === 'failed') { text = 'moteur indisponible'; cls = 'error'; }
   else if (status === 'speaking') { text = progress ? `en lecture · ${progress.index + 1}/${progress.total}` : 'en lecture'; cls = 'busy'; }
+  else if (status === 'paused') { text = 'en pause'; cls = 'idle'; }
   else if (engine.state === 'starting') { text = 'chargement du moteur…'; cls = ''; }
   else { text = 'à l\'arrêt'; cls = 'idle'; }
   label.textContent = text;
   label.title = engine.error || error || '';
   dot.className = `dot ${cls}`;
-  $('#voice-stop').disabled = status !== 'speaking';
+  const playing = status === 'speaking' || status === 'paused';
+  $('#voice-stop').disabled = !playing;
+  renderPlayButton();
   if (typeof snapshot.speed === 'number') $('#voice-speed').textContent = speedLabel(snapshot.speed);
   // Page ouverte pendant une lecture : la dernière progression connue vient avec l'état.
   if (snapshot.timeline && snapshot.current && (!timeline || timeline.id !== snapshot.current)) {
     timeline = { id: snapshot.current, ...snapshot.timeline, at: performance.now() };
   }
-  if (status !== 'speaking') timeline = null;
+  if (!playing) timeline = null;
   renderTimeline();
   if (error && status === 'idle') showError(error);
 }
@@ -205,15 +208,26 @@ export function onVoiceProgress(evt) {
   renderTimeline();
 }
 
+/** Lecture en cours : le bouton de lecture devient pause ; en pause, il reprend là où elle s'était arrêtée. */
+function renderPlayButton() {
+  const status = snapshot?.status;
+  const play = $('#voice-play');
+  play.textContent = status === 'speaking' ? '⏸' : '▶';
+  play.setAttribute('aria-label', status === 'speaking' ? 'Pause' : status === 'paused' ? 'Reprendre' : 'Lire');
+  play.title = status === 'speaking' ? 'Mettre en pause' : status === 'paused' ? 'Reprendre la lecture'
+    : scoped() ? 'Lire le dernier message de cette conversation' : 'Lire le dernier message';
+}
+
 function livePosition() {
   if (!timeline) return 0;
+  if (snapshot?.status === 'paused') return Math.min(timeline.position, timeline.buffered); // figée pendant la pause
   const elapsed = (performance.now() - timeline.at) / 1000;
   return Math.min(timeline.position + elapsed * (snapshot?.speed || 1), timeline.buffered);
 }
 
 function renderTimeline() {
   const box = $('#voice-timeline');
-  const active = snapshot?.status === 'speaking' && timeline && timeline.id === snapshot.current;
+  const active = (snapshot?.status === 'speaking' || snapshot?.status === 'paused') && timeline && timeline.id === snapshot.current;
   box.hidden = !active;
   cancelAnimationFrame(frame);
   if (!active) return;
@@ -314,7 +328,8 @@ export function bindVoice() {
   try { setCollapsed(localStorage.getItem('voice-collapsed') === '1'); } catch {}
   $('#voice-collapse').onclick = () => setCollapsed(!panel.classList.contains('collapsed'));
   const agentParam = () => (scoped() ? `?agent=${encodeURIComponent(state.current)}` : '');
-  $('#voice-play').onclick = () => run(`/voice/play${agentParam()}`);
+  $('#voice-play').onclick = () => run(snapshot?.status === 'speaking' ? '/voice/pause'
+    : snapshot?.status === 'paused' ? '/voice/resume' : `/voice/play${agentParam()}`);
   $('#voice-prev').onclick = () => run(`/voice/prev${agentParam()}`);
   for (const b of document.querySelectorAll('.voice-view button')) {
     b.onclick = () => {
