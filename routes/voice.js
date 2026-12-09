@@ -19,6 +19,8 @@ export function voiceRoutes(voice, sharing) {
     .get('/messages', (c) => c.json(voice.messages({ limit: Number(c.req.query('limit')) || undefined, agent: c.req.query('agent') })))
 
     .delete('/messages/:id', (c) => c.json(voice.remove(c.req.param('id'))))
+    // Texte complet d'un message (la liste n'en montre que le début) : pour le copier.
+    .get('/messages/:id/text', (c) => c.json({ text: voice.read(c.req.param('id')).trim() }))
 
     // ---------- Partage ----------
     // Prépare le fichier audio (synthèse + AAC) ; immédiat s'il existe déjà.

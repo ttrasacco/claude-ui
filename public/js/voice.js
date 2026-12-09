@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { $ } from './dom.js';
 import { state } from './state.js';
 import { attachShare, initShare } from './voice-share.js';
+import { copyText } from './markdown.js';
 
 // ---------- Panneau Voix : lecture à la demande des messages oraux (/oral) ----------
 // L'état arrive par SSE ({ type: 'voice', … }), y compris quand la lecture est lancée par curl.
@@ -48,6 +49,7 @@ function item(m) {
   li.querySelector('p').textContent = m.preview;
   li.querySelector('button').onclick = () => run(`/voice/play/${encodeURIComponent(m.id)}`);
   attachShare(li, m.id);
+  li.querySelector('div').after(copyTextButton(m.id));
   // Supprimer le message, comme on ferme une conversation : ✕ au survol, en un clic.
   const del = document.createElement('button');
   del.type = 'button';
@@ -67,6 +69,34 @@ function item(m) {
   };
   li.append(del);
   return li;
+}
+
+/** ⧉ : copie le texte complet de la transcription. */
+function copyTextButton(id) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'voice-item-copy';
+  btn.textContent = '⧉';
+  btn.title = 'Copier le texte';
+  btn.setAttribute('aria-label', btn.title);
+  btn.onclick = async (e) => {
+    e.stopPropagation();
+    const text = api('GET', `/voice/messages/${encodeURIComponent(id)}/text`).then((r) => r.text);
+    try {
+      // Le texte arrive après le clic : ClipboardItem accepte une promesse (Safari refuse d'écrire après un await).
+      if (window.ClipboardItem && navigator.clipboard?.write && window.isSecureContext) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+      } else {
+        await copyText(await text);
+      }
+      btn.textContent = '✓';
+      btn.classList.add('done');
+      setTimeout(() => { btn.textContent = '⧉'; btn.classList.remove('done'); }, 1200);
+    } catch (err) {
+      showError(`copie impossible : ${err.message}`);
+    }
+  };
+  return btn;
 }
 
 function empty(html) {
