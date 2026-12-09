@@ -94,12 +94,15 @@ function openSaveDialog() {
   saveForm.elements.name.select();
 }
 
-/** « + » : une session tout de suite, avec les paramètres par défaut (nom, dossier, modèle…). */
+/**
+ * « + » : une session tout de suite, avec les paramètres par défaut (nom, dossier, modèle…), en mode auto comme
+ * les sessions ticket et le terminal : elle ne demande pas d'autorisation à chaque action.
+ */
 async function quickSession() {
   const btn = $('#new-agent-quick');
   btn.disabled = true;
   try {
-    const agent = await api('POST', '/api/agents', {});
+    const agent = await api('POST', '/api/agents', { permissionMode: 'auto' });
     await refreshAgents();
     selectAgent(agent.id);
   } catch (err) {
